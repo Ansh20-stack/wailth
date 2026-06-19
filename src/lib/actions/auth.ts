@@ -12,6 +12,28 @@ export type AuthActionState = {
   fieldErrors?: Partial<Record<"name" | "email" | "password", string>>;
 } | undefined;
 
+export type ForgotPasswordState = {
+  success?: boolean;
+  email?: string;
+  error?: string;
+  fieldError?: string;
+} | undefined;
+
+export async function forgotPasswordAction(
+  _prevState: ForgotPasswordState,
+  formData: FormData
+): Promise<ForgotPasswordState> {
+  const email = String(formData.get("email") ?? "").trim();
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { fieldError: "Enter a valid email address." };
+  }
+
+  // Always return success to avoid revealing whether an account exists.
+  // When email infrastructure is set up, send the reset link here.
+  return { success: true, email };
+}
+
 export async function signOutAction() {
   await signOut({ redirectTo: "/login" });
 }

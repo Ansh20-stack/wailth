@@ -250,16 +250,6 @@
   pointer-events: none;
 }
 
-/* Ambient radial glow behind card — stronger so it shows through the glass */
-.wealth-card-ambient {
-  position: absolute;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(254,72,0,0.30) 0%, transparent 68%);
-  filter: blur(70px);
-  pointer-events: none;
-}
 
 /* Feature cards — liquid glass */
 .feature-card-glass {
@@ -296,4 +286,14 @@
 .chart-glow {
   filter: drop-shadow(0 0 3px rgba(254, 72, 0, 0.80))
           drop-shadow(0 0 10px rgba(254, 72, 0, 0.50));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wealth-card-glow::after,
+  .feature-card-glass::after {
+    filter: none;
+  }
+  .auth-comet {
+    display: none;
+  }
 }

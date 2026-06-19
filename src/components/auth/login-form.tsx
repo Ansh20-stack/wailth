@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
 import { loginAction } from "@/lib/actions/auth";
 import { WailthWordmark } from "@/components/auth/wailth-wordmark";
@@ -23,7 +23,7 @@ export function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-[420px] mx-auto rounded-2xl bg-white px-10 py-5 flex flex-col gap-3" style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.07), 0 1px 4px rgba(0,0,0,0.05)" }}>
+    <div className="font-jakarta font-medium w-full max-w-[420px] mx-auto rounded-2xl bg-white px-10 py-5 flex flex-col gap-3" style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.07), 0 1px 4px rgba(0,0,0,0.05)" }}>
 
       {/* Logo */}
       <div className="flex justify-center">
@@ -32,12 +32,8 @@ export function LoginForm() {
 
       {/* Heading */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold tracking-tight text-[#0A0A0A]">
-          Welcome back
-        </h1>
-        <p className="text-[14px] text-[#888888]">
-          Sign in to continue to your account
-        </p>
+        <h1 className="font-jakarta text-[26px] font-bold tracking-tight text-[#0A0A0A]">Welcome back</h1>
+        <p className="text-[14px] text-[#888888]">Sign in to continue to your account</p>
       </div>
 
       {/* General error */}
@@ -50,75 +46,78 @@ export function LoginForm() {
       {/* Form */}
       <form action={formAction} className="flex flex-col gap-3">
         {/* Email */}
-        <div className="flex flex-col gap-1">
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#9CA3AF]" />
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="Email address"
-              aria-label="Email address"
-              aria-describedby={state?.fieldErrors?.email ? "email-error" : undefined}
-              required
-              className={`h-[52px] w-full rounded-[10px] border bg-white pl-11 pr-4 text-[14px] text-[#0A0A0A] placeholder:text-[#9CA3AF] outline-none focus:ring-1 transition-colors ${
-                state?.fieldErrors?.email
-                  ? "border-destructive focus:border-destructive focus:ring-destructive/30"
-                  : "border-[#E5E5E5] focus:border-primary focus:ring-primary/30"
-              }`}
-            />
+        <div className="flex flex-col gap-0.5">
+          <label htmlFor="login-email" className="px-1 text-[11px] font-medium text-[#666]">Email address</label>
+          <div className="flex flex-col gap-1">
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#9CA3AF]" />
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                aria-describedby={state?.fieldErrors?.email ? "login-email-error" : undefined}
+                required
+                className={`h-[52px] w-full rounded-[10px] border bg-white pl-11 pr-4 text-[14px] text-[#0A0A0A] placeholder:text-[#C4C4C4] outline-none focus:ring-2 transition-colors ${
+                  state?.fieldErrors?.email
+                    ? "border-destructive focus:border-destructive focus:ring-destructive/50"
+                    : "border-[#E5E5E5] focus:border-primary focus:ring-primary/70"
+                }`}
+              />
+            </div>
+            {state?.fieldErrors?.email && (
+              <p id="login-email-error" className="px-1 text-[12px] text-destructive">{state.fieldErrors.email}</p>
+            )}
           </div>
-          {state?.fieldErrors?.email && (
-            <p id="email-error" className="px-1 text-[12px] text-destructive">{state.fieldErrors.email}</p>
-          )}
         </div>
 
         {/* Password */}
-        <div className="flex flex-col gap-1">
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#9CA3AF]" />
-            <input
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              placeholder="Password"
-              aria-label="Password"
-              aria-describedby={state?.fieldErrors?.password ? "password-error" : undefined}
-              required
-              className={`h-[52px] w-full rounded-[10px] border bg-white pl-11 pr-11 text-[14px] text-[#0A0A0A] placeholder:text-[#9CA3AF] outline-none focus:ring-1 transition-colors ${
-                state?.fieldErrors?.password
-                  ? "border-destructive focus:border-destructive focus:ring-destructive/30"
-                  : "border-[#E5E5E5] focus:border-primary focus:ring-primary/30"
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#555] transition-colors"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
+        <div className="flex flex-col gap-0.5">
+          <label htmlFor="login-password" className="px-1 text-[11px] font-medium text-[#666]">Password</label>
+          <div className="flex flex-col gap-1">
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#9CA3AF]" />
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Your password"
+                aria-describedby={state?.fieldErrors?.password ? "login-password-error" : undefined}
+                required
+                className={`h-[52px] w-full rounded-[10px] border bg-white pl-11 pr-11 text-[14px] text-[#0A0A0A] placeholder:text-[#C4C4C4] outline-none focus:ring-2 transition-colors ${
+                  state?.fieldErrors?.password
+                    ? "border-destructive focus:border-destructive focus:ring-destructive/50"
+                    : "border-[#E5E5E5] focus:border-primary focus:ring-primary/70"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#555] transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+            {state?.fieldErrors?.password && (
+              <p id="login-password-error" className="px-1 text-[12px] text-destructive">{state.fieldErrors.password}</p>
+            )}
           </div>
-          {state?.fieldErrors?.password && (
-            <p id="password-error" className="px-1 text-[12px] text-destructive">{state.fieldErrors.password}</p>
-          )}
         </div>
 
         {/* Remember + Forgot */}
         <div className="flex items-center justify-between">
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#555555]">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#555555] -my-2 py-2">
             <input
               type="checkbox"
               name="remember"
-              className="size-4 rounded border-[#E5E5E5] accent-primary"
+              className="size-[18px] cursor-pointer rounded border-[#E5E5E5] accent-primary"
             />
             Remember me
           </label>
-          <Link
-            href="#"
-            className="text-[13px] font-medium text-primary hover:underline"
-          >
+          <Link href="/forgot-password" className="text-[13px] font-medium text-primary hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -127,14 +126,17 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-1 flex h-[52px] w-full items-center justify-center gap-2 rounded-[10px] text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="mt-1 flex h-[52px] w-full items-center justify-center gap-2 rounded-[10px] text-[14px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
           style={{
             background: "linear-gradient(90deg, #FE4800 0%, #C83800 100%)",
             boxShadow: "0 8px 20px rgba(254,72,0,0.25)",
           }}
         >
-          {pending ? "Signing in…" : "Sign in"}
-          <ArrowRight className="size-4" />
+          {pending ? (
+            <><Loader2 className="size-4 animate-spin" /> Signing in…</>
+          ) : (
+            <>Sign in <ArrowRight className="size-4" /></>
+          )}
         </button>
       </form>
 
@@ -156,7 +158,7 @@ export function LoginForm() {
       <button
         type="button"
         onClick={handleGoogleSignIn}
-        className="flex h-[52px] w-full items-center justify-center gap-3 rounded-[10px] border border-[#E5E5E5] bg-white text-[14px] font-medium text-[#0A0A0A] transition-colors hover:bg-gray-50"
+        className="flex h-[52px] w-full items-center justify-center gap-3 rounded-[10px] border border-[#E5E5E5] bg-white text-[14px] font-medium text-[#0A0A0A] transition-colors hover:bg-gray-100"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
           <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4" />
@@ -170,9 +172,7 @@ export function LoginForm() {
       {/* Footer */}
       <p className="text-center text-[13px] text-[#888888]">
         Don&apos;t have an account?{" "}
-        <Link href="/register" className="font-medium text-primary hover:underline">
-          Sign up
-        </Link>
+        <Link href="/register" className="font-medium text-primary hover:underline">Sign up</Link>
       </p>
     </div>
   );
