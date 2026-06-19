@@ -105,7 +105,7 @@ export function AuthHero() {
             <span className="block text-white">Plan for tomorrow.</span>
             <span className="block text-primary">Grow your wealth.</span>
           </h2>
-          <p className="mt-2 text-[13px] leading-relaxed text-white/55">
+          <p className="mt-2 font-jakarta font-medium text-[13px] leading-relaxed text-white/55">
             AI-powered wealth management,{" "}
             <span className="font-medium text-primary">built for your future.</span>
           </p>
@@ -113,7 +113,6 @@ export function AuthHero() {
 
         {/* Wealth Overview card */}
         <div className="relative w-full">
-          <div className="wealth-card-ambient absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
           <div className="wealth-card-glow w-full">
             <div className="relative z-10 p-4">
 
@@ -123,9 +122,9 @@ export function AuthHero() {
                 <div className="flex size-6 flex-shrink-0 items-center justify-center rounded-full bg-primary">
                   <Sparkles className="size-3 text-white" />
                 </div>
-                <span className="text-[13px] font-medium text-white/80">Wealth Overview</span>
+                <span className="font-jakarta text-[13px] font-medium text-white/80">Wealth Overview</span>
               </div>
-              <span className="cursor-pointer rounded border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/35 transition-colors hover:border-white/20">
+              <span className="font-jakarta cursor-pointer rounded border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/35 transition-colors hover:border-white/20">
                 View insights →
               </span>
             </div>
@@ -134,10 +133,10 @@ export function AuthHero() {
             <p className="mt-3 text-[10px] font-medium uppercase tracking-widest text-white/40">
               Total Net Worth
             </p>
-            <p className="mt-1 text-[32px] font-semibold leading-none tracking-tight text-white">
-              ₹12,47,380
+            <p className="mt-1 font-jakarta text-[32px] font-bold leading-none tracking-tight text-white">
+              <span className="font-sans">₹</span>12,47,380
             </p>
-            <p className="mt-1.5 flex items-center gap-1 text-[12px] font-medium text-primary">
+            <p className="mt-1.5 flex items-center gap-1 font-jakarta text-[12px] font-medium text-primary">
               <ArrowUp className="size-3" />
               8.7%
               <span className="font-normal text-white/40">vs last 30 days</span>
@@ -193,7 +192,7 @@ export function AuthHero() {
                 <circle cx="570" cy="15" r="2" fill="#FFFFFF" />
               </svg>
 
-              <div className="mt-1.5 flex justify-between text-[10px] font-medium tracking-wider text-white/30">
+              <div className="mt-1.5 flex justify-between font-jakarta text-[10px] font-medium tracking-wider text-white/30">
                 {DATE_LABELS.map((label) => (
                   <span key={label}>{label}</span>
                 ))}
