@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { WailthWordmark } from "@/components/auth/wailth-wordmark";
 import {
   LayoutDashboard,
   Wallet,
@@ -10,7 +11,6 @@ import {
   Calculator,
   Sparkles,
   LogOut,
-  Wallet2,
 } from "lucide-react";
 
 import {
@@ -31,7 +31,7 @@ import { signOutAction } from "@/lib/actions/auth";
 const navItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Accounts", url: "/accounts", icon: Wallet },
-  { title: "Transactions", url: "/transactions", icon: Receipt },
+  { title: "Spendings", url: "/transactions", icon: Receipt },
   { title: "Goals", url: "/goals", icon: Target },
   { title: "Tax", url: "/tax", icon: Calculator },
   { title: "Advisor", url: "/advisor", icon: Sparkles },
@@ -62,14 +62,10 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              className="-ml-3 pr-2"
               render={
                 <Link href="/dashboard">
-                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <Wallet2 className="size-4" />
-                  </div>
-                  <span className="truncate text-base font-semibold">
-                    WAILTH
-                  </span>
+                  <WailthWordmark className="text-[18px]" logoEm={3.5} textGap={16} />
                 </Link>
               }
             />
