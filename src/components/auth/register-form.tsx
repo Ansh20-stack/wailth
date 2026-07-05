@@ -7,6 +7,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react
 
 import { registerAction } from "@/lib/actions/auth";
 import { WailthWordmark } from "@/components/auth/wailth-wordmark";
+import AnimatedButton from "@/components/ui/animated-button";
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState(registerAction, undefined);
@@ -135,10 +136,10 @@ export function RegisterForm() {
         </div>
 
         {/* Submit */}
-        <button
+        <AnimatedButton
           type="submit"
           disabled={pending}
-          className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] text-[14px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="h-[46px] w-full rounded-[10px] text-[14px] font-medium text-white border-0 [--shine:rgba(255,255,255,0.55)]"
           style={{
             background: "linear-gradient(90deg, #FE4800 0%, #C83800 100%)",
             boxShadow: "0 8px 20px rgba(254,72,0,0.25)",
@@ -149,7 +150,7 @@ export function RegisterForm() {
           ) : (
             <>Get started <ArrowRight className="size-4" /></>
           )}
-        </button>
+        </AnimatedButton>
 
         {/* Trust signal */}
         <p className="text-center text-[11px] text-[#AAAAAA]">
@@ -175,10 +176,10 @@ export function RegisterForm() {
       )}
 
       {/* Google button */}
-      <button
+      <AnimatedButton
         type="button"
         onClick={handleGoogleSignIn}
-        className="flex h-[46px] w-full items-center justify-center gap-3 rounded-[10px] border border-[#E5E5E5] bg-white text-[14px] font-medium text-[#0A0A0A] transition-colors hover:bg-gray-100"
+        className="h-[46px] w-full rounded-[10px] border-[#E5E5E5] bg-white text-[14px] font-medium text-[#0A0A0A]"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
           <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4" />
@@ -187,7 +188,7 @@ export function RegisterForm() {
           <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z" fill="#EA4335" />
         </svg>
         Continue with Google
-      </button>
+      </AnimatedButton>
 
       {/* Footer */}
       <p className="text-center text-[13px] text-[#888888]">
