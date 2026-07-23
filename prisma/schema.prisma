@@ -27,6 +27,8 @@ model User {
   sessions          Session[]
   financialAccounts FinancialAccount[]
   transactions      Transaction[]
+  conversations     Conversation[]
+  memories          UserMemory[]
 }
 
 
@@ -109,4 +111,87 @@ model Transaction {
   updatedAt DateTime @updatedAt
 
   @@index([userId, date])
+}
+
+// ─── AI Advisor Pipeline ──────────────────────────────────────────────────────
+
+model Conversation {
+  id       String  @id @default(cuid())
+  userId   String
+  title    String?
+  agentKey String? // last routed agent: forecasting | investment | spending | general
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+  traces   PipelineTrace[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model Message {
+  id             String @id @default(cuid())
+  conversationId String
+  role           String // "user" | "assistant"
+  content        String @db.Text
+  toolCalls      Json? // summary of tool_use rounds for UI replay
+  viz            Json? // VizPayload[] — chart cards auto-built from tool results
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model UserMemory {
+  id      String  @id @default(cuid())
+  userId  String
+  kind    String // "fact" | "preference" | "goal"
+  content String  @db.Text
+  source  String? // conversationId it was extracted from
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model RegulatoryChunk {
+  id             String                 @id @default(cuid())
+  docSlug        String // "sec-80c", "ltcg-stcg", ...
+  heading        String
+  content        String                 @db.Text
+  // Dimensionless: OpenAI (1536d) and NIM nv-embed-v1 (4096d) corpora coexist;
+  // retrieval always filters by embeddingModel so dimensions never mix.
+  embedding      Unsupported("vector")?
+  embeddingModel String                 @default("text-embedding-3-small")
+
+  createdAt DateTime @default(now())
+
+  @@index([docSlug])
+}
+
+model PipelineTrace {
+  id             String  @id @default(cuid())
+  conversationId String?
+  userId         String
+  stage          String // "router" | "grounding" | "rag" | "context" | "synthesis" | "memory"
+  provider       String // "gemini" | "perplexity" | "openai" | "anthropic" | "pgvector" | "skipped" | "fallback:*"
+  model          String?
+  latencyMs      Int
+  inputTokens    Int?
+  outputTokens   Int?
+  ok             Boolean @default(true)
+  error          String?
+
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

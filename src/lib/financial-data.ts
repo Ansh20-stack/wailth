@@ -399,19 +399,23 @@ export async function getNetWorthHistory(): Promise<
     38_500, 52_000, 38_500, 34_000, // Apr–Jul 2026
   ];
 
-  const totalDelta = monthlyDeltas.reduce((s, v) => s + v, 0);
-  const startNW = currentNW - totalDelta;
-
+  // Walk backwards from the live figure so the series ALWAYS ends at the
+  // actual current net worth — a chart showing ₹8.92L next to a table saying
+  // ₹9.26L reads as a data bug to the user. (Uses the last 11 deltas as the
+  // 11 transitions between 12 points.)
   const now = new Date();
-  const result: { month: string; label: string; value: number }[] = [];
-  let running = startNW;
+  const values: number[] = new Array(12);
+  values[11] = currentNW;
+  for (let k = 10; k >= 0; k--) {
+    values[k] = values[k + 1] - (monthlyDeltas[k + 1] ?? 0);
+  }
 
+  const result: { month: string; label: string; value: number }[] = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const label = d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-    result.push({ month: key, label, value: Math.round(running) });
-    running += monthlyDeltas[11 - i] ?? 0;
+    result.push({ month: key, label, value: Math.round(values[11 - i]) });
   }
 
   return result;
@@ -462,6 +466,83 @@ export async function getSpendingCalendarData(month: string): Promise<Record<num
   }
 
   return map;
+}
+
+export interface EpfContribution {
+  month: string; // "YYYY-MM"
+  date: Date;
+  /** Combined EMP+EMPLOYER credit as reported by EPFO. */
+  total: number;
+  /** Employee's half — the 80C-eligible portion (assumes equal split). */
+  employeeShare: number;
+}
+
+/**
+ * EPF contributions across ALL linked accounts for the given months.
+ * EPF lives in an investment-side account (excluded from spending analysis
+ * by TRANSACTIONAL_FI_TYPES), so tax tools must read it through this path.
+ */
+export async function getEpfContributions(months: string[]): Promise<EpfContribution[]> {
+  const accounts = await loadAccounts();
+  const wanted = new Set(months);
+  const now = new Date();
+  const out: EpfContribution[] = [];
+
+  for (const acc of accounts) {
+    for (const raw of acc.transactions) {
+      if (raw.type !== "CREDIT") continue;
+      if (!raw.narration.toUpperCase().startsWith("EPF CONTRIBUTION")) continue;
+      const d = new Date(raw.date);
+      if (d > now) continue; // never count future-dated rows
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      if (!wanted.has(key)) continue;
+      const total = Math.abs(raw.amount);
+      out.push({ month: key, date: d, total, employeeShare: Math.round(total / 2) });
+    }
+  }
+
+  return out.sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+export interface InvestmentTransaction {
+  account: string;
+  date: Date;
+  narration: string;
+  type: "CREDIT" | "DEBIT";
+  amount: number;
+}
+
+/**
+ * Transactions from investment-side accounts (demat/MF/EPF/FD) — the ones
+ * TRANSACTIONAL_FI_TYPES deliberately excludes from spending analysis.
+ * Needed to answer "when did I buy X / what did I invest": capital-gains
+ * holding periods, ELSS lock-in checks, contribution history.
+ */
+export async function getInvestmentTransactions(opts?: {
+  search?: string;
+}): Promise<InvestmentTransaction[]> {
+  const accounts = await loadAccounts();
+  const now = new Date();
+  const q = opts?.search?.toLowerCase();
+  const out: InvestmentTransaction[] = [];
+
+  for (const acc of accounts) {
+    if (TRANSACTIONAL_FI_TYPES.has(acc.fiType)) continue; // spending accounts live in getTransactions
+    for (const raw of acc.transactions) {
+      const d = new Date(raw.date);
+      if (d > now) continue;
+      if (q && !raw.narration.toLowerCase().includes(q)) continue;
+      out.push({
+        account: acc.bankName ?? acc.accountId,
+        date: d,
+        narration: raw.narration,
+        type: raw.type === "CREDIT" ? "CREDIT" : "DEBIT",
+        amount: Math.abs(raw.amount),
+      });
+    }
+  }
+
+  return out.sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 // ─── Date helpers (re-exported from transactions.ts) ──────────────────────────
