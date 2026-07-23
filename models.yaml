@@ -1,0 +1,41 @@
+# WAILTH model-provider map. NIM_MODE=true (env) selects the `nim` profile;
+# otherwise `default` (original paid APIs). AI_*_MODEL env vars override both.
+default:
+  router: gemini-2.5-flash-lite          # Gemini
+  router_fallback: claude-haiku-4-5      # Anthropic
+  grounding: sonar-pro                   # Perplexity
+  context: gpt-4.1                       # OpenAI — history compression
+  memory: gpt-4.1-mini                   # OpenAI — memory extraction
+  embedding: text-embedding-3-small      # OpenAI, 1536 dims
+  agents:                                # synthesis tool-use loop, per agent
+    forecasting: claude-opus-4-8
+    investment: claude-opus-4-8
+    spending: claude-opus-4-8
+    general: claude-opus-4-8
+
+nim:
+  base_url: https://integrate.api.nvidia.com/v1
+  rate_limit_rpm: 40                     # shared across ALL stages (one key)
+  # NOTE on free-tier congestion (measured 2026-07-09): v4-pro and llama-70b
+  # intermittently take 90s+ for trivial completions while v4-flash stays
+  # ~10s. Everything defaults to v4-flash for responsiveness; the heavier
+  # models remain one-line swaps here when the tier is healthy.
+  router: deepseek-ai/deepseek-v4-flash  # semantic clustering (llama-70b was timing out)
+  grounding: tavily                      # Tavily REST search (not an LLM)
+  context: deepseek-ai/deepseek-v4-flash # agentic RAG / context mgmt
+  memory: deepseek-ai/deepseek-v4-flash  # background extraction
+  embedding: nvidia/nv-embed-v1          # 4096 dims — verified against /v1/models (dimensionless vector col + embeddingModel tag)
+  synthesis_override: minimaxai/minimax-m2.7  # optional override, not a separate stage — namespace is "minimaxai", not "minimax"
+  # Capacity fallbacks: free-tier worker pools saturate per-model
+  # ("ResourceExhausted ... 48/48"). If an agent's model exhausts its
+  # retries, synthesis rolls to these in order rather than failing.
+  synthesis_fallbacks:
+    - nvidia/llama-3.3-nemotron-super-49b-v1
+    - meta/llama-3.3-70b-instruct
+  agents:
+    # nemotron-49b is unreliable at tool calls with required args (empty args
+    # or hand-math); v4-pro is the quality pick when the free tier is healthy.
+    forecasting: deepseek-ai/deepseek-v4-flash
+    investment: deepseek-ai/deepseek-v4-flash   # + Tavily pre-search
+    spending: deepseek-ai/deepseek-v4-flash
+    general: deepseek-ai/deepseek-v4-flash
