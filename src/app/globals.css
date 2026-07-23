@@ -340,3 +340,33 @@
     display: none;
   }
 }
+/* ─── Advisor data-viz palette ─────────────────────────────────────────────────
+   Validated categorical slots (dataviz method: lightness band, chroma floor,
+   CVD adjacent separation, contrast vs surface) — light set validated on
+   #ffffff, dark set on the dark card surface. Light slots 2/3/7 sit below 3:1
+   contrast → relief rule: every chart ships a labeled legend with values.
+   Dark set is in the CVD floor band → segments always carry 2px surface gaps. */
+:root {
+  --viz-1: #2a78d6; /* blue */
+  --viz-2: #1baf7a; /* aqua */
+  --viz-3: #eda100; /* yellow */
+  --viz-4: #008300; /* green */
+  --viz-5: #4a3aa7; /* violet */
+  --viz-6: #e34948; /* red */
+  --viz-7: #e87ba4; /* magenta */
+  --viz-8: #eb6834; /* orange */
+  --viz-income: #2a78d6;
+  --viz-expense: #e34948;
+}
+.dark {
+  --viz-1: #3987e5;
+  --viz-2: #199e70;
+  --viz-3: #c98500;
+  --viz-4: #008300;
+  --viz-5: #9085e9;
+  --viz-6: #e66767;
+  --viz-7: #d55181;
+  --viz-8: #d95926;
+  --viz-income: #3987e5;
+  --viz-expense: #e66767;
+}
