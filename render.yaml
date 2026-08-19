@@ -12,7 +12,12 @@ services:
     # same region keeps database round-trips off the far side of the planet.
     region: singapore
     branch: feat/ai-advisor-pipeline
-    buildCommand: npm ci && npm run build
+    # npm install, not npm ci. `ci` aborts outright on any drift between
+    # package.json and the lock file, which cost two failed deploys; `install`
+    # reconciles and resolves platform binaries at install time. The trade is
+    # exact-version reproducibility, which matters less here than a build that
+    # completes.
+    buildCommand: npm install && npm run build
     startCommand: npm start
     # /login renders without a session, so it is a truthful liveness signal.
     # "/" redirects, and every dashboard route 307s to login.
