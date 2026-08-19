@@ -10,7 +10,11 @@ import { acquireTurn } from "@/lib/ai/request-limits";
 import type { StreamEvent } from "@/lib/ai/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+// Measured turns run 60-180s on the free NIM tier, and a draft that trips the
+// linter does two synthesis passes. 120s truncated the long tail; 300s matches
+// the eval harness's own tolerance (scripts/eval-suite.ts). Vercel Hobby clamps
+// this to 60s regardless — see the deploy notes in ARCHITECTURE.md.
+export const maxDuration = 300;
 
 const HISTORY_LIMIT = 30;
 

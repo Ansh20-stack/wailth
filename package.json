@@ -9,9 +9,6 @@
     "lint": "eslint",
     "seed:rag": "tsx scripts/seed-rag.ts"
   },
-  "prisma": {
-    "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
-  },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
     "@auth/prisma-adapter": "^2.11.2",

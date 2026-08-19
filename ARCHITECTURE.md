@@ -117,6 +117,75 @@ persisted on `Message.viz`. Five kinds: allocation bar, income/expense bars,
 net-worth trend (Recharts), 80C gauge, regime comparison. Colors are validated
 per the dataviz method; the net-worth trend uses the brand `--primary`.
 
+## Portfolio surface (`/portfolio`)
+
+Three deterministic modules behind one page, all reading the same AA feed:
+
+- **`src/lib/portfolio.ts`** parses purchase narrations into holdings, lots,
+  sleeves and allocation. It quotes a return for ONE sleeve only — the demat
+  account, whose entire cost basis falls inside the AA window. EPF and the FD
+  carry opening balances that predate the window, so their return is absent
+  rather than approximated. Per-holding P&L does not exist here at all: the feed
+  has no historical prices, so it cannot be derived.
+- **`src/lib/benchmark.ts`** compares the portfolio to an index by replaying the
+  user's OWN contribution schedule into it — each rupee buying index units on
+  the date it was actually invested. A lump-sum comparison would overstate the
+  index against a staged SIP; four harness checks pin this, including the
+  lump-sum trap and the bail-out when a contribution month has no close.
+- **`src/lib/quotes.ts`** resolves each holding to a market symbol (NSE tickers
+  for equities, direct-growth Morningstar tickers for the funds) for live price,
+  52-week range and volume. Market cap, P/E and company profiles are absent:
+  Yahoo's fundamentals endpoint refuses unauthenticated requests, and nothing
+  fabricates them.
+
+Prices are never combined with cost basis into a profit figure, because the
+sample purchase prices would not reconcile against today's market.
+
+## Dashboard figures — all derived
+
+Nothing on the dashboard is a literal any more:
+
+- **Net worth history** (`getNetWorthHistory`) walks each account's reported
+  balance backwards through its own monthly flows. The sign convention differs
+  by account type and matters: on a bank or card a DEBIT is money out, but on a
+  demat, PF or deposit account the feed reports movements INTO the holding.
+  Market appreciation is not a transaction, so historical points value that
+  sleeve at cost basis; the newest point is always the live total, so the chart
+  and the headline cannot disagree.
+- **Spending baseline** (`getSpendingBaseline`) is the median of the trailing
+  three complete months, replacing a hardcoded ₹60,000 duplicated across two
+  pages.
+- **Recurrence** (`getRecurringMerchants`) requires a merchant in ≥3 distinct
+  months with recent activity, and separates fixed bills from variable recurring
+  spend by coefficient of variation — so rent and subscriptions get a predicted
+  due date and food delivery does not.
+- **Credit utilisation** (`getCreditUtilisation`) uses the real card balance
+  against a sanctioned limit. It replaced a fabricated bureau score; Indian
+  bureau access needs a commercial agreement, so a real score is unavailable.
+- **Weekly buckets** (`getWeeklyHistory`) bucket real transactions by calendar
+  week, replacing a divide-by-four.
+- **Market Watch** plots real index closes from the same Yahoo endpoint
+  `market.ts` already used.
+
+## The AA window is rolling
+
+`src/lib/aa/providers/mock.ts` derives its 13-month window from the current
+date. It was a hardcoded list of literals, which meant every month-keyed
+surface would empty the moment the clock passed the last entry. Seasonal events
+key off calendar month; structural ones (equity buys, the ELSS lumpsum) key off
+window offset so holding periods and the ELSS lock-in stay stable. Each equity
+purchase emits two rows — a bank debit and the demat position — because emitting
+only the latter made net worth grow out of nowhere.
+
+## Deploy notes
+
+Advisor turns run 60-180s, and a draft that trips the linter does two synthesis
+passes. `maxDuration = 300` on `/api/chat` reflects that. **Vercel Hobby clamps
+functions to 60s and would truncate answers mid-stream**; Pro allows 300s. A
+long-lived Node host has no such cap and suits SSE better. Pin to a single
+instance either way — both rate limiters hold state in module memory, so
+multiple instances make the shared-key NIM limiter bypassable.
+
 ## RAG (`src/lib/ai/rag/`)
 
 pgvector over a small Indian-tax corpus (`prisma/rag-corpus/`). The `embedding`
@@ -139,8 +208,10 @@ for observability).
 
 ## Verification
 
-- `scripts/verify-pipeline.ts` — 35 deterministic unit checks (tax math, tools,
-  viz building, linter, lock-in, rate limits). Run: `npx tsx scripts/verify-pipeline.ts`.
+- `scripts/verify-pipeline.ts` — 46 deterministic unit checks (tax math, tools,
+  viz building, linter, lock-in, rate limits, index benchmarking, AA-window
+  currency, net-worth reconstruction and its double-entry invariant).
+  Run: `npx tsx scripts/verify-pipeline.ts`.
 - `scripts/eval-suite.ts` — 5 golden questions × N runs against the LIVE
   pipeline, auto-scored with live ground truth. Run: `npx tsx scripts/eval-suite.ts --n 5`.
 
@@ -148,7 +219,9 @@ for observability).
 
 1. The keyword categorizer (`financial-data.ts` `categorize()`) is a single
    point of failure — feeds every number, built for mock data, untested on real
-   AA narrations.
+   AA narrations. This is now the ONLY remaining fabrication risk on the
+   dashboard: every figure is derived, but all of them derive from this
+   pattern-matching step.
 2. In-memory rate-limit state won't survive multi-instance (needs Redis behind
    the same interface).
 3. Long turns are bound to one HTTP connection (needs a resumable job at scale).

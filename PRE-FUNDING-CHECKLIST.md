@@ -24,7 +24,36 @@ what is **deferred by decision**. Update as items close.
 - Eval suite (`scripts/eval-suite.ts`): 5 golden questions, deterministic
   scoring, live ground truth. 80C / retirement / ELSS-trap / spending /
   TCS-holding.
-- 33 harness checks green (`npx tsx scripts/verify-pipeline.ts`); tsc + build clean.
+- 46 harness checks green (`npx tsx scripts/verify-pipeline.ts`); tsc clean; production `next build` clean.
+
+## ✅ Demo surface hardened (August 2026)
+
+Done ahead of sending a hosted link to an investor. All verified by harness
+checks or a passing production build.
+
+- **The dashboard no longer contains invented figures.** Net worth history is
+  reconstructed from real account flows (was a hardcoded delta array that made
+  the hero "this month" number resolve to the same value forever); Market Watch
+  plots real index closes (was 30 hand-written integers sitting under the live
+  index tile); weekly breakdown buckets real transactions (was divide-by-four);
+  recurrence is detected from merchant history (was a category allowlist that
+  invented due dates); the spending baseline is the user's trailing median (was
+  a ₹60,000 literal duplicated across two pages). The fabricated credit score
+  is replaced by real card utilisation — bureau access needs a commercial
+  agreement, so a real score is not obtainable.
+- **A dated blocker was found and closed.** The mock AA window was a hardcoded
+  month list; every month-keyed surface would have emptied on 1 Sep 2026. It is
+  now derived from the current date, guarded by four harness checks.
+- **Reconstruction surfaced a real data defect:** equity purchases existed only
+  in the demat account, so net worth grew by the purchase amount out of nowhere.
+  Each buy now has a bank funding leg, pinned by a double-entry harness check.
+- **Twelve dead buttons and four 404 links removed or wired**, including
+  `/terms` and `/privacy` on the signup screen. Added a styled 404 and an error
+  boundary for the authenticated surfaces.
+- **Mobile:** dashboard and spending had zero responsive breakpoints and fixed
+  272px rails; both now stack below `lg`. An investor will open the link on a
+  phone.
+- `maxDuration` on `/api/chat` raised 120s → 300s to match measured turn length.
 
 ## ⚠️ Known-unverified — MUST close before the raise / any external user
 
@@ -128,3 +157,25 @@ they aren't discovered the hard way:
 Before the pitch: **items 1–3 above must be closed.** Everything else is
 polish. The architecture is done; what remains is verification and one real
 data feed — not new building.
+
+Status: **item 2 is closed** (the clean `--n 5` baseline below). Items 1 and 3
+remain open and both need something external — an Anthropic key, and one real
+linked account. Note that item 3 has grown more important, not less: now that
+every dashboard figure is derived rather than hardcoded, `categorize()` is the
+single upstream step they all depend on.
+
+## Still open for an unattended hosted demo
+
+- **Deploy target undecided.** Vercel Hobby clamps functions to 60s and would
+  truncate advisor answers mid-stream; Pro allows 300s. A long-lived Node host
+  has no cap. Pin to one instance either way — the rate limiters hold state in
+  module memory.
+- **The investor needs a prepared account.** Conversations are per-user, so a
+  freshly registered login opens the advisor empty; the existing 23 conversations
+  belong to the seeded user.
+- **Resend sends from its shared sandbox sender**, which on an unverified key
+  only delivers to the account owner's address — "forgot password" would show
+  success and deliver nothing. `NEXT_PUBLIC_APP_URL` must also be set, or reset
+  links point at localhost.
+- **"Continue with Google" is untested** and sits above the fold on the first
+  screen. Verify the redirect URI for the deploy host, or hide it.
