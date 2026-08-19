@@ -1,20 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
-export const DONUT_COLORS: Record<string, string> = {
-  Housing:       "#38bdf8",
-  Food:          "#fb923c",
-  Groceries:     "#4ade80",
-  Shopping:      "#a78bfa",
-  Transport:     "#fbbf24",
-  Entertainment: "#f472b6",
-  Subscriptions: "#818cf8",
-  Health:        "#f87171",
-  Utilities:     "#34d399",
-  Other:         "#94a3b8",
-};
+// Category colours now live in the central taxonomy; re-exported here so the
+// many `import { DONUT_COLORS } from "./category-donut-chart"` sites keep working.
+import { CATEGORY_COLORS } from "@/lib/transaction-categories";
+export const DONUT_COLORS = CATEGORY_COLORS;
 
 export interface DonutCategory {
   category: string;
@@ -38,25 +30,9 @@ function fmtShort(n: number) {
   return fmt(n);
 }
 
-function CustomTooltip({ active, payload }: any) {
-  if (!active || !payload?.length) return null;
-  const d = payload[0];
-  return (
-    <div style={{
-      background: "#fff",
-      border: "1px solid oklch(0.922 0 0)",
-      borderRadius: 8,
-      padding: "6px 10px",
-      fontSize: 12,
-    }}>
-      <p style={{ fontWeight: 600 }}>{d.name}</p>
-      <p style={{ color: "oklch(0.556 0 0)", marginTop: 2 }}>₹{fmt(d.value)}</p>
-    </div>
-  );
-}
-
 export function CategoryDonutChart({ categories, totalExpenses, budget }: Props) {
   const [tab, setTab] = useState<"expenses" | "budget">("expenses");
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const data = categories.map((c) => ({
     name: c.category,
@@ -100,20 +76,42 @@ export function CategoryDonutChart({ categories, totalExpenses, budget }: Props)
               strokeWidth={2}
               stroke="#fff"
               paddingAngle={2}
+              onMouseEnter={(_, i) => setActiveIndex(i)}
+              onMouseLeave={() => setActiveIndex(null)}
             >
               {data.map((entry, i) => (
-                <Cell key={i} fill={entry.color} />
+                <Cell
+                  key={i}
+                  fill={entry.color}
+                  fillOpacity={activeIndex === null || activeIndex === i ? 1 : 0.3}
+                  style={{ transition: "opacity 150ms", cursor: "pointer" }}
+                />
               ))}
             </Pie>
-            <Tooltip content={<CustomTooltip />} />
           </PieChart>
         </ResponsiveContainer>
-        {/* Center label */}
+        {/* Center label — shows the hovered slice, or the total when idle */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <p className="font-jakarta text-[20px] font-bold leading-none tracking-tight">
-            ₹{fmtShort(totalExpenses)}
-          </p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">Spent this month</p>
+          {activeIndex !== null && data[activeIndex] ? (
+            <>
+              <p className="max-w-[90px] truncate text-[11px] font-medium text-muted-foreground">
+                {data[activeIndex].name}
+              </p>
+              <p className="mt-0.5 font-jakarta text-[20px] font-bold leading-none tracking-tight">
+                ₹{fmtShort(data[activeIndex].value)}
+              </p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                {data[activeIndex].pct}%
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-jakarta text-[20px] font-bold leading-none tracking-tight">
+                ₹{fmtShort(totalExpenses)}
+              </p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">Spent this month</p>
+            </>
+          )}
         </div>
       </div>
 

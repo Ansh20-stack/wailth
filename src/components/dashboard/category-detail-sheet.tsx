@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { X, ChevronLeft, ChevronRight, ChevronDown, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { TransactionRow } from "@/lib/financial-data";
+import { CATEGORY_ICONS } from "@/lib/transaction-categories";
 
 interface MonthlyPoint {
   month: string;
@@ -31,13 +32,6 @@ const SORT_LABELS: Record<Sort, string> = {
   lowest: "Lowest",
 };
 
-const CATEGORY_ICONS: Record<string, string> = {
-  Food: "🍔", Groceries: "🛒", Transport: "🚗", Housing: "🏠",
-  Subscriptions: "📱", Utilities: "💡", Health: "💊", Shopping: "🛍️",
-  Entertainment: "🎬", Investments: "📈", Insurance: "🛡️", EMI: "🏦",
-  Cash: "💵", Income: "💰", Other: "📦",
-};
-
 function fmt(n: number) {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 }
@@ -56,11 +50,13 @@ export function CategoryDetailSheet({
   const [sortOpen, setSortOpen] = useState(false);
   const [barOffset, setBarOffset] = useState(0);
   const [hoveredBar, setHoveredBar] = useState<string | null>(null);
+  // "Piano" cascade — bars rise from the baseline in sequence when the sheet opens.
+  const [grew, setGrew] = useState(false);
 
   const isIncome = mode === "income";
-  const activeColor  = isIncome ? "#FE4800" : "oklch(0.16 0 0)";
-  const inactiveColor = isIncome ? "#FFD4C2" : "oklch(0.84 0 0)";
-  const amountColor  = isIncome ? "#FE4800" : "oklch(0.45 0 0)";
+  const activeColor  = isIncome ? "#FE4800" : "#FF9A73";
+  const inactiveColor = isIncome ? "#FFD4C2" : "#FFC9B3";
+  const amountColor  = isIncome ? "#FE4800" : "#FF9A73";
 
   // Bar data
   const barData = monthlyHistory.map((p) => ({
@@ -77,6 +73,17 @@ export function CategoryDetailSheet({
     setSortOpen(false);
     setBarOffset(Math.max(0, Math.min(curIdx - 2, maxOffset)));
   }, [open, mode, curIdx, maxOffset]);
+
+  // Replay the bar cascade whenever the sheet opens or the mode switches.
+  useEffect(() => {
+    if (!open) {
+      setGrew(false);
+      return;
+    }
+    setGrew(false);
+    const id = setTimeout(() => setGrew(true), 220);
+    return () => clearTimeout(id);
+  }, [open, mode]);
 
   // ESC to close
   useEffect(() => {
@@ -193,7 +200,7 @@ export function CategoryDetailSheet({
 
               {/* Bars */}
               <div className="flex items-end justify-around gap-1.5" style={{ height: BAR_MAX_H + 28 }}>
-                {visibleBars.map((bar) => {
+                {visibleBars.map((bar, i) => {
                   const isActive  = bar.month === currentMonth;
                   const isHovered = hoveredBar === bar.month;
                   const lit = isActive || isHovered;
@@ -212,9 +219,9 @@ export function CategoryDetailSheet({
                       <div
                         className="w-full rounded-t-md relative flex items-end justify-center overflow-hidden"
                         style={{
-                          height: barH,
+                          height: grew ? barH : 0,
                           background: lit ? activeColor : inactiveColor,
-                          transition: "height 250ms ease-out, background-color 150ms ease-out",
+                          transition: `height 450ms cubic-bezier(0.22,1,0.36,1) ${i * 80}ms, background-color 150ms ease-out`,
                         }}
                       >
                         {showAmt && (

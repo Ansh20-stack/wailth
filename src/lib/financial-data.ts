@@ -7,6 +7,7 @@
 import { cache } from "react";
 import { fetchAccountData } from "./aa/client";
 import type { AccountData, AATransaction } from "./aa/types";
+import { CATEGORY_ICONS, TRANSFER_CATEGORIES } from "./transaction-categories";
 
 // ─── Types (identical shape to transactions.ts so pages need zero changes) ────
 
@@ -40,96 +41,83 @@ function categorize(narration: string, mode: string): string {
   if (m === "dividend" || n.startsWith("dividend/")) return "Income";
   if (n.includes("payback") && n.includes("received")) return "Income";
 
-  // Investments — SIP, equity, ELSS, MF
-  if (m === "sip" || n.startsWith("sip/")) return "Investments";
-  if (m === "equity" || m === "mf" || n.startsWith("buy/")) return "Investments";
-  if (n.includes("axismf") || n.includes("elss") || n.includes("tax saver fund")) return "Investments";
-  if (n.includes("nippon") && n.includes("amc")) return "Investments";
-  if (n.includes("mirae") && n.includes("amc")) return "Investments";
-  if (n.includes(".amc@")) return "Investments";
+  // Savings & investments — SIP, equity, ELSS, MF, EPF, RD → treated as transfers
+  if (m === "sip" || n.startsWith("sip/")) return "Savings transfer";
+  if (m === "equity" || m === "mf" || n.startsWith("buy/")) return "Savings transfer";
+  if (n.includes("axismf") || n.includes("elss") || n.includes("tax saver fund")) return "Savings transfer";
+  if ((n.includes("nippon") || n.includes("mirae")) && n.includes("amc")) return "Savings transfer";
+  if (n.includes(".amc@")) return "Savings transfer";
+  if (n.startsWith("epf") || m === "epf") return "Savings transfer";
+  if (n.includes("recurring deposit") || n.includes("/rd/") || n.includes("rd instal")) return "Savings transfer";
 
-  // EPF
-  if (n.startsWith("epf") || m === "epf") return "Investments";
+  // Financial — insurance premiums, EMIs, loans
+  if (n.startsWith("nach/lic") || (n.includes("nach") && n.includes("premium"))) return "Financial";
+  if (n.includes("insurance premium") || n.includes("lic policy")) return "Financial";
+  if (n.startsWith("emi/") || (n.includes("emi") && n.includes("bajaj"))) return "Financial";
+  if (n.includes("home loan") || n.includes("housing loan")) return "Financial";
 
-  // Rent / Housing
-  if (n.includes("/rent/") || n.includes("rent")) return "Housing";
-  if (n.includes("home loan") || n.includes("housing loan")) return "Housing";
+  // Taxes
+  if (n.includes("income tax") || n.includes("advance tax") || n.includes("tds") || n.includes("gst pmt")) return "Taxes";
 
-  // EMI (consumer loans)
-  if (n.startsWith("emi/") || (n.includes("emi") && n.includes("bajaj"))) return "EMI";
+  // Household — rent + utilities (electricity, water, gas, recharge)
+  if (n.includes("/rent/") || n.includes("rent")) return "Household";
+  if (n.includes("jioprepaid") || n.includes("airtel prepaid") || n.includes("recharge")) return "Household";
+  if (n.includes("bescom") || n.includes("electricity")) return "Household";
+  if (n.includes("bwssb") || n.includes("water bill")) return "Household";
+  if (n.includes("gas bill") || n.includes("piped gas")) return "Household";
 
-  // Insurance
-  if (n.startsWith("nach/lic") || (n.includes("nach") && n.includes("premium"))) return "Insurance";
-  if (n.includes("insurance premium") || n.includes("lic policy")) return "Insurance";
+  // Streaming subscriptions → Entertainment
+  if (n.includes("netflix") || n.includes("hotstar") || n.includes("prime video")) return "Entertainment";
+  if (n.includes("spotify") || n.includes("youtube premium") || n.includes("google one")) return "Entertainment";
+  if (n.includes("subscription") && !n.includes("electricity")) return "Entertainment";
 
-  // Subscriptions
-  if (n.includes("netflix") || n.includes("spotify") || n.includes("hotstar")) return "Subscriptions";
-  if (n.includes("prime video") || n.includes("youtube premium") || n.includes("google one")) return "Subscriptions";
-  if (n.includes("subscription") && !n.includes("electricity")) return "Subscriptions";
+  // Auto & transport
+  if (n.includes("hpclfuel") || n.includes("/fuel") || n.includes("petrol") || n.includes("iocl@")) return "Auto & transport";
+  if (n.includes("ola@") || n.includes("uber@") || n.includes("rapido") || n.includes("ride booking")) return "Auto & transport";
+  if (n.includes("metro") || n.includes("irctc") || n.includes("bmtc")) return "Auto & transport";
 
-  // Utilities
-  if (n.includes("jioprepaid") || n.includes("airtel prepaid") || n.includes("recharge")) return "Utilities";
-  if (n.includes("bescom") || n.includes("electricity")) return "Utilities";
-  if (n.includes("bwssb") || n.includes("water bill")) return "Utilities";
-  if (n.includes("gas bill") || n.includes("piped gas")) return "Utilities";
-
-  // Transport
-  if (n.includes("hpclfuel") || n.includes("/fuel") || n.includes("petrol") || n.includes("iocl@")) return "Transport";
-  if (n.includes("ola@") || n.includes("uber@") || n.includes("rapido") || n.includes("ride booking")) return "Transport";
-  if (n.includes("metro") || n.includes("irctc") || n.includes("bmtc")) return "Transport";
-
-  // Food & dining
-  if (n.includes("swiggy@") || n.includes("zomato@")) return "Food";
-  if (n.includes("instamart")) return "Food";
-  if (n.includes("starbucks") || n.includes("barbeque nation") || n.includes("social/")) return "Food";
-  if (n.includes("dineout") || n.includes("christmas dinner") || n.includes("valentines")) return "Food";
-  if (n.includes("hamper")) return "Food";
+  // Drinks & dining (incl. coffee shops & fast food)
+  if (n.includes("starbucks") || n.includes("cafe coffee") || n.includes("coffee")) return "Drinks & dining";
+  if (n.includes("mcdonald") || n.includes("kfc") || n.includes("domino") || n.includes("burger") || n.includes("pizza")) return "Drinks & dining";
+  if (n.includes("swiggy@") || n.includes("zomato@")) return "Drinks & dining";
+  if (n.includes("barbeque nation") || n.includes("social/") || n.includes("dineout")) return "Drinks & dining";
+  if (n.includes("christmas dinner") || n.includes("valentines") || n.includes("hamper")) return "Drinks & dining";
 
   // Groceries
-  if (n.includes("bigbasket") || n.includes("zepto@") || n.includes("blinkit")) return "Groceries";
+  if (n.includes("bigbasket") || n.includes("zepto@") || n.includes("blinkit") || n.includes("instamart")) return "Groceries";
   if (n.includes("grocery") || n.includes("supermarket")) return "Groceries";
 
-  // Health
-  if (n.includes("apollo") || n.includes("pharmacy") || n.includes("hospital")) return "Health";
-  if (n.includes("medplus") || n.includes("netmeds") || n.includes("1mg") || n.includes("clinic")) return "Health";
+  // Healthcare
+  if (n.includes("apollo") || n.includes("pharmacy") || n.includes("hospital")) return "Healthcare";
+  if (n.includes("medplus") || n.includes("netmeds") || n.includes("1mg") || n.includes("clinic")) return "Healthcare";
+
+  // Personal care
+  if (n.includes("nykaa") || n.includes("salon") || n.includes("spa") || n.includes("barber") || n.includes("grooming")) return "Personal care";
+
+  // Childcare & education
+  if (n.includes("school") || n.includes("tuition") || n.includes("college") || n.includes("byju") || n.includes("unacademy") || n.includes("education")) return "Childcare & education";
 
   // Shopping
   if (n.includes("amazon@") || n.includes("amazon.in")) return "Shopping";
-  if (n.includes("flipkart") || n.includes("myntra") || n.includes("nykaa")) return "Shopping";
-  if (n.includes("meesho") || n.includes("croma") || n.includes("decathlon")) return "Shopping";
-  if (n.includes("zara/") || n.includes("tanishq") || n.includes("samsung authorised")) return "Shopping";
+  if (n.includes("flipkart") || n.includes("myntra") || n.includes("meesho")) return "Shopping";
+  if (n.includes("croma") || n.includes("decathlon") || n.includes("zara/") || n.includes("tanishq") || n.includes("samsung authorised")) return "Shopping";
   if (n.includes("diwali") && (n.includes("gift") || n.includes("shopping"))) return "Shopping";
 
-  // Entertainment / Travel
-  if (n.includes("makemytrip") || n.includes("goibibo") || n.includes("flight") || n.includes("treebo") || n.includes("oyo")) return "Entertainment";
+  // Travel & vacation
+  if (n.includes("makemytrip") || n.includes("goibibo") || n.includes("flight") || n.includes("treebo") || n.includes("oyo")) return "Travel & vacation";
+
+  // Movies / events → Entertainment
   if (n.includes("bookmyshow") || n.includes("pvr") || n.includes("inox")) return "Entertainment";
+  if (n.includes("event") || n.includes("concert")) return "Entertainment";
 
-  // Cash
-  if (n.includes("atm wdl") || n.includes("atm wd/") || n.startsWith("atm wd")) return "Cash";
+  // ATM cash withdrawal → transfer (not counted as spending)
+  if (n.includes("atm wdl") || n.includes("atm wd/") || n.startsWith("atm wd")) return "Transfer";
 
-  // CC payment — skip as expense
+  // CC payment — internal, skip
   if (n.includes("payment received") && n.includes("thank you")) return "_skip";
 
   return "Other";
 }
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Food: "🍔",
-  Groceries: "🛒",
-  Housing: "🏠",
-  Shopping: "🛍️",
-  Transport: "🚗",
-  Entertainment: "✈️",
-  Subscriptions: "📱",
-  Health: "💊",
-  Utilities: "⚡",
-  Income: "💼",
-  Investments: "📈",
-  Insurance: "🛡️",
-  EMI: "💳",
-  Cash: "💵",
-  Other: "📦",
-};
 
 function extractMerchant(narration: string): string {
   const n = narration;
@@ -300,8 +288,8 @@ export async function getTransactionSummary(
   for (const r of rows) {
     if (r.type === "income") {
       totalIncome += r.amount;
-    } else if (r.category !== "Investments") {
-      // SIPs etc are expenses from the account, but not "spending"
+    } else if (!TRANSFER_CATEGORIES.has(r.category)) {
+      // Transfers (SIPs, RD, ATM, card payments) leave the account but aren't "spending"
       totalExpenses += r.amount;
     }
   }
@@ -341,7 +329,7 @@ export async function getSpendingByCategory(
   let total = 0;
 
   for (const r of rows) {
-    if (r.type === "expense" && r.category !== "Investments") {
+    if (r.type === "expense" && !TRANSFER_CATEGORIES.has(r.category)) {
       map.set(r.category, (map.get(r.category) ?? 0) + r.amount);
       total += r.amount;
     }
@@ -546,6 +534,88 @@ export async function getInvestmentTransactions(opts?: {
 }
 
 // ─── Date helpers (re-exported from transactions.ts) ──────────────────────────
+
+export interface MerchantHistory {
+  merchant: string;
+  months: { month: string; label: string; total: number; count: number }[];
+  avgSpent: number;
+  thisMonthCount: number;
+  thisMonthTotal: number;
+  curYear: number;
+  prevYear: number;
+  curYearTotal: number;
+  prevYearTotal: number;
+}
+
+// Per-merchant spend, bucketed into the last `windowMonths` months, plus
+// year-to-date totals — powers the merchant detail sheet.
+export async function getMerchantHistory(
+  _userId: string,
+  merchant: string,
+  windowMonths = 12,
+): Promise<MerchantHistory> {
+  const accounts = await loadAccounts();
+  // A merchant is normally all-income (e.g. payroll) or all-expense, so we
+  // aggregate every matching row regardless of type.
+  const rows: TransactionRow[] = [];
+  for (const acc of accounts) {
+    for (const raw of acc.transactions) {
+      const row = toRow(raw, acc);
+      if (row && row.merchant === merchant) rows.push(row);
+    }
+  }
+
+  const cur = currentMonth();
+  const [cy, cm] = cur.split("-").map(Number);
+  const months: MerchantHistory["months"] = [];
+  for (let i = windowMonths - 1; i >= 0; i--) {
+    let y = cy;
+    let m = cm - i;
+    while (m <= 0) { m += 12; y--; }
+    months.push({
+      month: `${y}-${String(m).padStart(2, "0")}`,
+      label: new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short" }),
+      total: 0,
+      count: 0,
+    });
+  }
+  const byMonth = new Map(months.map((b) => [b.month, b]));
+
+  const curYear = cy;
+  const prevYear = cy - 1;
+  let curYearTotal = 0;
+  let prevYearTotal = 0;
+
+  for (const r of rows) {
+    const d = new Date(r.date);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const bucket = byMonth.get(key);
+    if (bucket) {
+      bucket.total += r.amount;
+      bucket.count += 1;
+    }
+    if (d.getFullYear() === curYear) curYearTotal += r.amount;
+    else if (d.getFullYear() === prevYear) prevYearTotal += r.amount;
+  }
+
+  const withSpend = months.filter((m) => m.total > 0);
+  const avgSpent = withSpend.length
+    ? withSpend.reduce((s, m) => s + m.total, 0) / withSpend.length
+    : 0;
+  const thisMonth = byMonth.get(cur);
+
+  return {
+    merchant,
+    months,
+    avgSpent,
+    thisMonthCount: thisMonth?.count ?? 0,
+    thisMonthTotal: thisMonth?.total ?? 0,
+    curYear,
+    prevYear,
+    curYearTotal,
+    prevYearTotal,
+  };
+}
 
 export function currentMonth(): string {
   const d = new Date();

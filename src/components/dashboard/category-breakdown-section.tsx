@@ -75,12 +75,14 @@ export function CategoryBreakdownSection({
   incomeSources,
 }: Props) {
   const [tab, setTab] = useState<SubTab>("Expenses");
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const prevMap = new Map(prevCategories.map((c) => [c.category, c.total]));
 
   const donutData = categories.map((c) => ({
     name: c.category,
     value: c.total,
+    pct: c.percentage,
     color: DONUT_COLORS[c.category] ?? DONUT_COLORS.Other,
   }));
 
@@ -243,19 +245,39 @@ export function CategoryBreakdownSection({
                   strokeWidth={2}
                   stroke="#fff"
                   paddingAngle={2}
+                  onMouseEnter={(_, i) => setActiveIndex(i)}
+                  onMouseLeave={() => setActiveIndex(null)}
                 >
                   {donutData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
+                    <Cell
+                      key={i}
+                      fill={entry.color}
+                      fillOpacity={activeIndex === null || activeIndex === i ? 1 : 0.3}
+                      style={{ transition: "opacity 150ms", cursor: "pointer" }}
+                    />
                   ))}
                 </Pie>
-                <Tooltip content={<DonutTooltip />} />
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <p className="font-jakarta text-[28px] font-bold leading-none tracking-tight">
-                ₹{fmtShort(totalExpenses)}
-              </p>
-              <p className="mt-1 text-[12px] text-muted-foreground">Spent this month</p>
+              {activeIndex !== null && donutData[activeIndex] ? (
+                <>
+                  <p className="max-w-[130px] truncate text-[12px] font-medium text-muted-foreground">
+                    {donutData[activeIndex].name}
+                  </p>
+                  <p className="mt-0.5 font-jakarta text-[28px] font-bold leading-none tracking-tight">
+                    ₹{fmtShort(donutData[activeIndex].value)}
+                  </p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">{donutData[activeIndex].pct}%</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-jakarta text-[28px] font-bold leading-none tracking-tight">
+                    ₹{fmtShort(totalExpenses)}
+                  </p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">Spent this month</p>
+                </>
+              )}
             </div>
           </div>
 

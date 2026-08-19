@@ -120,6 +120,7 @@ model Conversation {
   userId   String
   title    String?
   agentKey String? // last routed agent: forecasting | investment | spending | general
+  pinned   Boolean @default(false)
 
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages Message[]

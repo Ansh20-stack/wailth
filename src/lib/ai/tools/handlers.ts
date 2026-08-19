@@ -141,7 +141,7 @@ async function calc80cUtilization(userId: string) {
   for (let i = 0; i < months.length; i++) {
     for (const r of rowsByMonth[i]) {
       const isEligible =
-        (r.category === "Investments" || r.category === "Insurance") &&
+        (r.category === "Savings transfer" || r.category === "Financial") &&
         ELIGIBLE_80C.test(r.merchant);
       if (isEligible && r.type === "expense") {
         contributions.push({ month: months[i], merchant: r.merchant, amount: r.amount });

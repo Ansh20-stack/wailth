@@ -3,8 +3,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, Loader2, MessageSquarePlus, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronRight, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, Pin, PinOff, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  deleteConversationAction,
+  renameConversationAction,
+  setConversationPinnedAction,
+} from "@/lib/actions/conversations";
 import { cn } from "@/lib/utils";
 import type { VizPayload } from "@/lib/ai/types";
 import { ChatMessage } from "./message";
@@ -29,6 +47,7 @@ interface ConversationSummary {
   id: string;
   title: string;
   agentKey: string | null;
+  pinned: boolean;
 }
 
 const AGENT_LABELS: Record<string, string> = {
@@ -82,6 +101,9 @@ export function AdvisorChat({
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [liveViz, setLiveViz] = useState<VizPayload[]>([]);
   const [streamText, setStreamText] = useState("");
+  const [recentsOpen, setRecentsOpen] = useState(true);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
+  const [renameValue, setRenameValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -256,6 +278,40 @@ export function AdvisorChat({
     router.push(id ? `/advisor?c=${id}` : "/advisor");
   };
 
+  const handleDelete = async (id: string) => {
+    const res = await deleteConversationAction(id);
+    if (res?.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Conversation deleted");
+    // If the open conversation was deleted, reset to a fresh chat; otherwise
+    // just refresh the server-provided list.
+    if (id === conversationId) router.push("/advisor");
+    else router.refresh();
+  };
+
+  const startRename = (id: string, current: string) => {
+    setRenameValue(current);
+    setRenameTarget({ id, title: current });
+  };
+
+  const commitRename = async () => {
+    const target = renameTarget;
+    const value = renameValue.trim();
+    setRenameTarget(null);
+    if (!target || !value || value === target.title) return;
+    const res = await renameConversationAction(target.id, value);
+    if (res?.error) toast.error(res.error);
+    else router.refresh();
+  };
+
+  const handleTogglePin = async (id: string, pinned: boolean) => {
+    const res = await setConversationPinnedAction(id, !pinned);
+    if (res?.error) toast.error(res.error);
+    else router.refresh();
+  };
+
   return (
     <div className="flex min-h-0 w-full flex-1">
       {/* Conversation rail */}
@@ -271,29 +327,135 @@ export function AdvisorChat({
             New conversation
           </Button>
         </div>
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
-          {conversations.map((conv) => (
-            <button
-              key={conv.id}
-              onClick={() => openConversation(conv.id)}
-              className={cn(
-                "w-full rounded-md px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-muted",
-                conv.id === conversationId && "bg-muted font-medium",
-              )}
-            >
-              <span className="line-clamp-1">{conv.title}</span>
-              {conv.agentKey && (
-                <span className="text-[11px] text-muted-foreground">
-                  {AGENT_LABELS[conv.agentKey] ?? conv.agentKey}
-                </span>
-              )}
-            </button>
-          ))}
-          {conversations.length === 0 && (
-            <p className="px-2.5 py-2 text-[12px] text-muted-foreground">No conversations yet.</p>
-          )}
-        </div>
+
+        {/* Recents — collapsible */}
+        <button
+          type="button"
+          onClick={() => setRecentsOpen((open) => !open)}
+          className="flex items-center justify-between px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <span>Recents</span>
+          <ChevronRight
+            className={cn(
+              "size-3.5 transition-transform duration-200",
+              recentsOpen && "rotate-90",
+            )}
+          />
+        </button>
+
+        {recentsOpen && (
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+            {conversations.map((conv) => (
+              <div
+                key={conv.id}
+                className={cn(
+                  "group/conv relative rounded-md transition-colors hover:bg-muted",
+                  conv.id === conversationId && "bg-muted",
+                )}
+              >
+                <button
+                  onClick={() => openConversation(conv.id)}
+                  className={cn(
+                    "w-full rounded-md px-2.5 py-2 pr-8 text-left text-[13px]",
+                    conv.id === conversationId && "font-medium",
+                  )}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {conv.pinned && (
+                      <Pin className="size-3 shrink-0 fill-current text-muted-foreground" />
+                    )}
+                    <span className="line-clamp-1">{conv.title}</span>
+                  </span>
+                  {conv.agentKey && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {AGENT_LABELS[conv.agentKey] ?? conv.agentKey}
+                    </span>
+                  )}
+                </button>
+
+                {/* Hover actions */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label="Conversation options"
+                    className="absolute top-1.5 right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 group-hover/conv:opacity-100 data-[popup-open]:opacity-100"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="right">
+                    <DropdownMenuItem onClick={() => startRename(conv.id, conv.title)}>
+                      <Pencil className="size-4" />
+                      Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleTogglePin(conv.id, conv.pinned)}>
+                      {conv.pinned ? (
+                        <>
+                          <PinOff className="size-4" />
+                          Unpin
+                        </>
+                      ) : (
+                        <>
+                          <Pin className="size-4" />
+                          Pin chat
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => handleDelete(conv.id)}
+                    >
+                      <Trash2 className="size-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ))}
+            {conversations.length === 0 && (
+              <p className="px-2.5 py-2 text-[12px] text-muted-foreground">No conversations yet.</p>
+            )}
+          </div>
+        )}
       </aside>
+
+      {/* Rename dialog — reliable focus handling vs. inline edit from a menu */}
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Rename conversation</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              commitRename();
+            }}
+          >
+            <input
+              autoFocus
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              placeholder="Conversation name"
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary/50"
+            />
+            <DialogFooter className="mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRenameTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!renameValue.trim()}>
+                Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Chat surface */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background/70 backdrop-blur-sm">
@@ -373,7 +535,7 @@ export function AdvisorChat({
               }}
               rows={1}
               placeholder="Ask about your spending, investments, taxes, or goals…"
-              className="max-h-40 min-h-[44px] flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50"
+              className="max-h-40 min-h-[44px] flex-1 resize-none rounded-xl border border-border bg-background/80 px-4 py-2.5 text-sm shadow-sm outline-none backdrop-blur-sm transition-colors placeholder:text-muted-foreground focus:border-primary/50"
               disabled={busy}
             />
             <Button type="submit" size="icon" className="size-[44px] shrink-0 rounded-xl" disabled={busy || !input.trim()}>
