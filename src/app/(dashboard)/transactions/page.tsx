@@ -12,6 +12,8 @@ import {
   getSpendingByDay,
   getSpendingByCategory,
   getMonthlyHistory,
+  getWeeklyHistory,
+  getRecurringMerchants,
   getMerchantHistory,
   currentMonth,
   prevMonth,
@@ -29,8 +31,6 @@ import { ForYouStrip } from "@/components/dashboard/for-you-strip";
 export const metadata = { title: "Spendings | WAILTH" };
 
 const BUDGET = 60000;
-const RECURRING_CATEGORIES = new Set(["Household", "Financial", "Entertainment"]);
-const EXPANDED_RECURRING = new Set(["Household", "Financial", "Entertainment", "Taxes"]);
 const SUBSCRIPTION_CATEGORIES = new Set(["Entertainment"]);
 
 function fmt(n: number) {
@@ -120,7 +120,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
     }
   }
 
-  const [summary, currentSpend, prevSpend, categories, transactions, prevCategoryData, monthlyHistory] = await Promise.all([
+  const [summary, currentSpend, prevSpend, categories, transactions, prevCategoryData, monthlyHistory, weeklyHistory, recurringMerchants] = await Promise.all([
     getTransactionSummary(userId, month),
     getSpendingByDay(userId, month),
     getSpendingByDay(userId, compareMonth),
@@ -128,6 +128,8 @@ export default async function SpendingsPage({ searchParams }: Props) {
     getTransactions(userId, { month }),
     getSpendingByCategory(userId, prevMonth(month)),
     getMonthlyHistory(18),
+    getWeeklyHistory(6),
+    getRecurringMerchants(),
   ]);
 
   const chartData = currentSpend.map((d, i) => ({
@@ -141,18 +143,26 @@ export default async function SpendingsPage({ searchParams }: Props) {
     .filter((tx) => tx.type === "expense")
     .slice(0, 5);
 
+  const billMerchants = new Set(
+    recurringMerchants.filter((r) => r.isBill).map((r) => r.merchant),
+  );
+  const recurringMerchantNames = new Set(recurringMerchants.map((r) => r.merchant));
+
   const recurringTxs = transactions
-    .filter((tx) => RECURRING_CATEGORIES.has(tx.category) && tx.type === "expense")
+    .filter((tx) => tx.type === "expense" && recurringMerchantNames.has(tx.merchant))
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 5);
 
-  // Upcoming recurring bills + income (payroll) — one per merchant, soonest first.
+  // Upcoming bills + income (payroll) — one per merchant, soonest first.
+  // Membership comes from real recurrence detection: charged in >= 3 distinct
+  // months on a steady amount. A category allowlist used to stand in for this,
+  // which labelled one-off Household expenses "Monthly · in N days".
   const seenRecurring = new Set<string>();
   const upcomingRecurring = transactions
     .filter(
       (tx) =>
         tx.type === "income" ||
-        (tx.type === "expense" && RECURRING_CATEGORIES.has(tx.category)),
+        (tx.type === "expense" && billMerchants.has(tx.merchant)),
     )
     .filter((tx) => !seenRecurring.has(tx.merchant) && seenRecurring.add(tx.merchant) !== null)
     .map((tx) => ({ tx, daysUntil: nextMonthlyDue(tx.date) }))
@@ -168,8 +178,10 @@ export default async function SpendingsPage({ searchParams }: Props) {
     })),
   );
 
+  // The Recurring tab shows everything that genuinely repeats, including
+  // variable spend like food delivery — it just isn't given a due date.
   const allRecurringTxs = transactions
-    .filter((tx) => EXPANDED_RECURRING.has(tx.category) && tx.type === "expense")
+    .filter((tx) => tx.type === "expense" && recurringMerchantNames.has(tx.merchant))
     .sort((a, b) => b.amount - a.amount);
 
   const allTxsSorted = [...transactions].sort(
@@ -380,7 +392,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
                           key={tx.id}
                           tx={tx}
                           subtitle={fmtDate(tx.date)}
-                          recurring={RECURRING_CATEGORIES.has(tx.category)}
+                          recurring={recurringMerchantNames.has(tx.merchant)}
                         />
                       ))
                     )}
@@ -421,7 +433,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
             {activeTab === "Breakdown" && (
               <>
                 {/* ── TIME PERIOD ── */}
-                <BreakdownTimePeriod data={monthlyHistory} currentMonth={month} />
+                <BreakdownTimePeriod data={monthlyHistory} weekly={weeklyHistory} currentMonth={month} />
 
                 {/* ── CATEGORY BREAKDOWN + CASH FLOW ── */}
                 <div className="grid grid-cols-3 gap-4 items-start">

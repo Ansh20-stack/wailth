@@ -472,6 +472,167 @@ export async function getMonthlyHistory(n: number): Promise<{
   });
 }
 
+/**
+ * Income and expenses bucketed into real calendar weeks (1-7, 8-14, 15-21,
+ * 22-end) across the last `n` months.
+ *
+ * The Breakdown tab used to derive its Weekly view by dividing each month by
+ * four, which rendered four identical bars under real date-range labels. Only
+ * the server has transaction-level data, so the buckets are built here.
+ */
+export async function getWeeklyHistory(n: number): Promise<{
+  month: string;
+  label: string;
+  income: number;
+  expenses: number;
+}[]> {
+  const cur = currentMonth();
+  const months: string[] = [];
+  let m = cur;
+  for (let i = 0; i < n; i++) {
+    months.unshift(m);
+    m = prevMonth(m);
+  }
+
+  const perMonth = await Promise.all(months.map((mo) => monthRows(mo)));
+  const out: { month: string; label: string; income: number; expenses: number }[] = [];
+
+  months.forEach((mo, idx) => {
+    const [y, mm] = mo.split("-").map(Number);
+    const monLabel = new Date(y, mm - 1, 1).toLocaleDateString("en-IN", { month: "short" });
+    const lastDay = new Date(y, mm, 0).getDate();
+    const starts = [1, 8, 15, 22];
+    const ends = [7, 14, 21, lastDay];
+
+    for (let w = 0; w < 4; w++) {
+      let income = 0;
+      let expenses = 0;
+      for (const r of perMonth[idx]) {
+        const day = r.date.getDate();
+        if (day < starts[w] || day > ends[w]) continue;
+        if (TRANSFER_CATEGORIES.has(r.category)) continue;
+        if (r.type === "income") income += r.amount;
+        else expenses += r.amount;
+      }
+      out.push({
+        month: `${mo}-W${w + 1}`,
+        label: `${starts[w]} ${monLabel}-${ends[w]} ${monLabel}`,
+        income: Math.round(income),
+        expenses: Math.round(expenses),
+      });
+    }
+  });
+
+  return out;
+}
+
+export interface RecurringMerchant {
+  merchant: string;
+  category: string;
+  icon: string | null;
+  /** Months (YYYY-MM) this merchant was charged, oldest first. */
+  months: string[];
+  /** Typical amount — median of observed charges, so one outlier can't skew it. */
+  typicalAmount: number;
+  /** Usual day of month, from the most recent charges. */
+  dayOfMonth: number;
+  lastSeen: Date;
+  /**
+   * Spread of the observed amounts (0 = identical every month). Subscriptions
+   * and EMIs sit near 0; food delivery is high even though it recurs.
+   */
+  amountVariation: number;
+  /**
+   * A fixed-amount commitment — safe to describe as a bill with a due date.
+   * Variable recurring spend still counts as recurring, but predicting its next
+   * charge to the day would be invented.
+   */
+  isBill: boolean;
+}
+
+/**
+ * Merchants that genuinely recur: charged in at least `minMonths` distinct
+ * months, in a run that includes recent activity.
+ *
+ * This replaces a category allowlist which treated every Household, Financial
+ * or Entertainment expense as recurring — so a one-off electricity top-up was
+ * labelled "Monthly", with a due date invented from its day-of-month.
+ */
+export async function getRecurringMerchants(
+  minMonths = 3,
+  lookbackMonths = 12,
+): Promise<RecurringMerchant[]> {
+  const months: string[] = [];
+  let m = currentMonth();
+  for (let i = 0; i < lookbackMonths; i++) {
+    months.unshift(m);
+    m = prevMonth(m);
+  }
+
+  const perMonth = await Promise.all(months.map((mo) => monthRows(mo)));
+
+  const byMerchant = new Map<
+    string,
+    { rows: TransactionRow[]; months: Set<string> }
+  >();
+
+  perMonth.forEach((rows, i) => {
+    for (const r of rows) {
+      if (r.type !== "expense") continue;
+      if (TRANSFER_CATEGORIES.has(r.category)) continue;
+      const entry = byMerchant.get(r.merchant) ?? { rows: [], months: new Set<string>() };
+      entry.rows.push(r);
+      entry.months.add(months[i]);
+      byMerchant.set(r.merchant, entry);
+    }
+  });
+
+  const out: RecurringMerchant[] = [];
+
+  for (const [merchant, { rows, months: seen }] of byMerchant) {
+    if (seen.size < minMonths) continue;
+
+    // Require recent activity — a subscription cancelled six months ago is not
+    // an upcoming bill.
+    const sorted = [...rows].sort((a, b) => b.date.getTime() - a.date.getTime());
+    const lastSeen = sorted[0].date;
+    const monthsSinceLast =
+      (new Date().getFullYear() - lastSeen.getFullYear()) * 12 +
+      (new Date().getMonth() - lastSeen.getMonth());
+    if (monthsSinceLast > 1) continue;
+
+    const amounts = rows.map((r) => r.amount).sort((a, b) => a - b);
+    const typicalAmount = amounts[Math.floor(amounts.length / 2)];
+
+    // Coefficient of variation: standard deviation over the mean, so it is
+    // comparable across a ₹119 subscription and a ₹22,000 rent payment.
+    const mean = amounts.reduce((a, b) => a + b, 0) / amounts.length;
+    const variance =
+      amounts.reduce((sum, a) => sum + (a - mean) ** 2, 0) / amounts.length;
+    const amountVariation = mean > 0 ? Math.sqrt(variance) / mean : 0;
+
+    // One charge per month on a steady amount is what makes a due date
+    // predictable. 0.15 keeps rent, EMIs and subscriptions in; it excludes
+    // food delivery, which recurs monthly but at a different amount each time.
+    const chargesPerMonth = rows.length / seen.size;
+    const isBill = amountVariation < 0.15 && chargesPerMonth < 1.6;
+
+    out.push({
+      merchant,
+      category: sorted[0].category,
+      icon: sorted[0].icon,
+      months: [...seen].sort(),
+      typicalAmount: Math.round(typicalAmount),
+      dayOfMonth: lastSeen.getDate(),
+      lastSeen,
+      amountVariation,
+      isBill,
+    });
+  }
+
+  return out.sort((a, b) => b.typicalAmount - a.typicalAmount);
+}
+
 export async function getSpendingCalendarData(month: string): Promise<Record<number, number>> {
   const rows = await monthRows(month);
   const map: Record<number, number> = {};

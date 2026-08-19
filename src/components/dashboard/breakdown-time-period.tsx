@@ -43,22 +43,6 @@ function toYearly(data: MonthlyPoint[]): MonthlyPoint[] {
   return [...map.values()];
 }
 
-function toWeekly(data: MonthlyPoint[]): MonthlyPoint[] {
-  return data.flatMap((d) => {
-    const [y, m] = d.month.split("-").map(Number);
-    const mon = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short" });
-    const lastDay = new Date(y, m, 0).getDate();
-    const starts = [1, 8, 15, 22];
-    const ends   = [7, 14, 21, lastDay];
-    return [1, 2, 3, 4].map((w) => ({
-      month: `${d.month}-W${w}`,
-      label: `${starts[w - 1]} ${mon}-${ends[w - 1]} ${mon}`,
-      income:   Math.round(d.income / 4),
-      expenses: Math.round(d.expenses / 4),
-    }));
-  });
-}
-
 function currentPeriodKey(period: Period, currentMonth: string): string {
   if (period === "Monthly") return currentMonth;
   if (period === "Weekly") {
@@ -144,10 +128,12 @@ function Row({ dot, label, value, valueColor }: { dot: string; label: string; va
 
 interface Props {
   data: MonthlyPoint[];
+  /** Real week buckets from getWeeklyHistory() — not derived from `data`. */
+  weekly: MonthlyPoint[];
   currentMonth: string;
 }
 
-export function BreakdownTimePeriod({ data, currentMonth }: Props) {
+export function BreakdownTimePeriod({ data, weekly, currentMonth }: Props) {
   const [period, setPeriod]   = useState<Period>("Monthly");
   const [open, setOpen]       = useState(false);
   const [offset, setOffset]   = useState(0);
@@ -161,7 +147,7 @@ export function BreakdownTimePeriod({ data, currentMonth }: Props) {
   const derived: MonthlyPoint[] =
     period === "Quarterly" ? toQuarterly(trimmed) :
     period === "Yearly"    ? toYearly(trimmed)    :
-    period === "Weekly"    ? toWeekly(trimmed)    :
+    period === "Weekly"    ? weekly              :
     trimmed;
 
   const win = WINDOW[period];
