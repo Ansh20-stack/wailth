@@ -322,14 +322,19 @@ export default async function DashboardPage() {
           {/* Market Watch */}
           <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-4 pt-4">
-              <SectionLink href="/markets" label="Market Watch" />
+              <SectionLink label="Market Watch" />
               <button aria-label="Market watch options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
                 <Plus className="size-4" />
               </button>
             </div>
-            <p className="px-4 pt-1 text-[11px] text-muted-foreground">Nifty 50 · 30d</p>
+            <p className="px-4 pt-1 text-[11px] text-muted-foreground">
+              {market.indices[0]?.name ?? "Nifty 50"} · last 30 sessions
+            </p>
             <div className="pb-2">
-              <MarketWatchChart />
+              <MarketWatchChart
+                data={market.history}
+                indexName={market.indices[0]?.name ?? "Nifty 50"}
+              />
             </div>
           </div>
 

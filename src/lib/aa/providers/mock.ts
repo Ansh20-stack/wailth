@@ -46,40 +46,82 @@ function tx(
 
 // ─── month list ───────────────────────────────────────────────────────────────
 
-/** All months we generate, oldest → newest. */
-const MONTHS: { year: number; month: number }[] = [
-  { year: 2025, month: 8 },
-  { year: 2025, month: 9 },
-  { year: 2025, month: 10 },
-  { year: 2025, month: 11 },
-  { year: 2025, month: 12 },
-  { year: 2026, month: 1 },
-  { year: 2026, month: 2 },
-  { year: 2026, month: 3 },
-  { year: 2026, month: 4 },
-  { year: 2026, month: 5 },
-  { year: 2026, month: 6 },
-  { year: 2026, month: 7 },
-  { year: 2026, month: 8 }, // current month — trimmed to month-to-date on fetch
-];
+/**
+ * Rolling window, oldest → newest, always ending at the current month.
+ *
+ * This used to be a hardcoded list of literals, which meant the whole app
+ * silently emptied the moment the wall clock passed the last entry: every
+ * surface keys off `currentMonth()`, so a month with no generated rows renders
+ * as zero spend, an empty calendar and "no transactions". Deriving the window
+ * from today removes that cliff entirely.
+ *
+ * Events are anchored two different ways, deliberately:
+ *   - seasonal ones (Diwali, Christmas, Ugadi) key off CALENDAR month, so they
+ *     stay semantically right whenever the window happens to cover them;
+ *   - structural ones (equity buys, the ELSS lumpsum, the phone EMI) key off
+ *     window OFFSET, so they always sit at the same relative age — the ELSS
+ *     lock-in stays mid-term rather than drifting out of the window.
+ */
+const WINDOW_MONTHS = 13;
+
+function buildWindow(): { year: number; month: number }[] {
+  const now = new Date();
+  const out: { year: number; month: number }[] = [];
+  for (let i = WINDOW_MONTHS - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({ year: d.getFullYear(), month: d.getMonth() + 1 });
+  }
+  return out;
+}
+
+const MONTHS: { year: number; month: number }[] = buildWindow();
 
 /** Index into MONTHS where the month equals the given year/month. */
 function monthIdx(year: number, month: number): number {
   return MONTHS.findIndex((m) => m.year === year && m.month === month);
 }
 
-// Samsung Galaxy A54 EMI — Bajaj Finserv, Oct 2025 – Sep 2026
-function hasEMI(year: number, month: number): boolean {
-  const idx = monthIdx(year, month);
-  return idx >= 2; // Oct 2025 is index 2
+/** True when this month sits at the given offset from the window start. */
+const ELSS_OFFSET = 7;
+
+/**
+ * Equity purchases, as window offsets. Each one needs TWO rows to be
+ * internally consistent: money leaving the bank, and the position appearing in
+ * the demat account. Emitting only the latter makes net worth grow out of
+ * nowhere, which any balance reconstruction will surface.
+ */
+const EQUITY_BUYS: { offset: number; day: number; amount: number; narration: string }[] = [
+  { offset: 0, day: 15, amount: 41_200, narration: "BUY/TCS/10 SHARES @ ₹4,120.00/NSE" },
+  { offset: 1, day: 10, amount: 25_200, narration: "BUY/HDFCBANK/15 SHARES @ ₹1,680.00/NSE" },
+  { offset: 3, day: 18, amount: 18_700, narration: "BUY/INFY/5 SHARES @ ₹3,740.00/NSE" },
+  { offset: 6, day: 5, amount: 8_250, narration: "BUY/RELIANCE/3 SHARES @ ₹2,750.00/NSE" },
+  { offset: 9, day: 12, amount: 16_800, narration: "BUY/HDFCBANK/10 SHARES @ ₹1,680.00/NSE" },
+];
+
+function atOffset(year: number, month: number, offset: number): boolean {
+  return monthIdx(year, month) === offset;
 }
 
-// FD quarterly interest months: Oct 2025, Jan 2026, Apr 2026, Jul 2026
+/**
+ * True for the FIRST month in the window with this calendar month. A 13-month
+ * window repeats its boundary month, so without this a seasonal event would
+ * fire twice in one year of statements.
+ */
+function isSeason(year: number, month: number, calendarMonth: number): boolean {
+  if (month !== calendarMonth) return false;
+  return MONTHS.findIndex((m) => m.month === calendarMonth) === monthIdx(year, month);
+}
+
+// Samsung Galaxy A54 EMI on Bajaj Finserv — taken 2 months into the window,
+// still running.
+function hasEMI(year: number, month: number): boolean {
+  return monthIdx(year, month) >= 2;
+}
+
+// FD interest posts quarterly: offsets 2, 5, 8 and 11 of the window.
 function hasFDInterest(year: number, month: number): boolean {
-  return (
-    (year === 2025 && month === 10) ||
-    (year === 2026 && (month === 1 || month === 4 || month === 7))
-  );
+  const idx = monthIdx(year, month);
+  return idx >= 2 && (idx - 2) % 3 === 0;
 }
 
 // All months are generated with full data — this is a sandbox, not a live feed.
@@ -197,64 +239,74 @@ function hdfcMonthTxs(year: number, month: number): AATransaction[] {
   // ── Month-specific events ──
 
   // Oct 2025 — YouTube Premium annual
-  if (year === 2025 && month === 10) {
-    out.push(tx(dt(2025, 10, 11, 9), 1_490, "DEBIT",
+  if (isSeason(year, month, 10)) {
+    out.push(tx(dt(year, 10, 11, 9), 1_490, "DEBIT",
       "UPI/GOOGLEPAY@GOOGLE/YOUTUBE PREMIUM ANNUAL", "UPI"));
   }
 
   // Nov 2025 — Diwali gifts + shopping
-  if (year === 2025 && month === 11) {
-    out.push(tx(dt(2025, 11, 2, 14), 3_200, "DEBIT",
+  if (isSeason(year, month, 11)) {
+    out.push(tx(dt(year, 11, 2, 14), 3_200, "DEBIT",
       "UPI/AMAZON@AMAZONPAY/DIWALI GIFTS", "UPI"));
-    out.push(tx(dt(2025, 11, 3, 16), 5_500, "DEBIT",
+    out.push(tx(dt(year, 11, 3, 16), 5_500, "DEBIT",
       "UPI/MYNTRA@ICICI/FESTIVE SALE SHOPPING", "UPI"));
-    out.push(tx(dt(2025, 11, 5, 12), 1_800, "DEBIT",
+    out.push(tx(dt(year, 11, 5, 12), 1_800, "DEBIT",
       "UPI/SWIGGY@ICICI/DIWALI HAMPER", "UPI"));
     // Bonus from Infosys for festive
-    out.push(tx(dt(2025, 11, 4, 9), 10_000, "CREDIT",
+    out.push(tx(dt(year, 11, 4, 9), 10_000, "CREDIT",
       "NEFT/INFBPO/DIWALI BONUS/INFOSYS BPO LTD", "NEFT"));
   }
 
   // Dec 2025 — Goa trip cash + petrol
-  if (year === 2025 && month === 12) {
-    out.push(tx(dt(2025, 12, 20, 14), 8_000, "DEBIT",
+  if (isSeason(year, month, 12)) {
+    out.push(tx(dt(year, 12, 20, 14), 8_000, "DEBIT",
       "ATM WDL/SBI ATM/GOA PANAJI/GOA", "ATM"));
-    out.push(tx(dt(2025, 12, 21, 10), 3_200, "DEBIT",
+    out.push(tx(dt(year, 12, 21, 10), 3_200, "DEBIT",
       "UPI/IOCL@BPCL/FUEL GOA ROAD TRIP", "UPI"));
-    out.push(tx(dt(2025, 12, 25, 9), 4_500, "DEBIT",
+    out.push(tx(dt(year, 12, 25, 9), 4_500, "DEBIT",
       "UPI/ZOMATO@AXISBANK/CHRISTMAS DINNER", "UPI"));
     // Year-end bonus
-    out.push(tx(dt(2025, 12, 26, 9), 15_000, "CREDIT",
+    out.push(tx(dt(year, 12, 26, 9), 15_000, "CREDIT",
       "NEFT/INFBPO/YEAR END BONUS/INFOSYS BPO LTD", "NEFT"));
   }
 
   // Jan 2026 — LIC premium (annual)
-  if (year === 2026 && month === 1) {
-    out.push(tx(dt(2026, 1, 8, 10), 18_000, "DEBIT",
+  if (isSeason(year, month, 1)) {
+    out.push(tx(dt(year, 1, 8, 10), 18_000, "DEBIT",
       "NACH/LIC OF INDIA/POLICY 987654321/ANNUAL PREMIUM", "NACH"));
   }
 
   // Feb 2026 — Valentine's dinner
-  if (year === 2026 && month === 2) {
-    out.push(tx(dt(2026, 2, 14, 20), 3_500, "DEBIT",
+  if (isSeason(year, month, 2)) {
+    out.push(tx(dt(year, 2, 14, 20), 3_500, "DEBIT",
       "UPI/ZOMATO@AXISBANK/VALENTINES DINEOUT", "UPI"));
   }
 
-  // Mar 2026 — ELSS tax-saving investment
-  if (year === 2026 && month === 3) {
-    out.push(tx(dt(2026, 3, 25, 10), 50_000, "DEBIT",
+  // Funding leg for each equity purchase — the debit that pays for the demat
+  // rows in zerodhaMonthTxs. categorize() reads "zerodha" as a savings
+  // transfer, so this is never counted as spending.
+  for (const buy of EQUITY_BUYS) {
+    if (!atOffset(year, month, buy.offset)) continue;
+    out.push(tx(dt(year, month, buy.day, 9), buy.amount, "DEBIT",
+      "UPI/ZERODHA.BROKING@ICICI/FUNDS TRANSFER TO TRADING ACCOUNT", "UPI"));
+  }
+
+  // ELSS tax-saving lumpsum — offset 7, so it stays inside its 36-month
+  // lock-in whenever the window rolls (lockin.ts reads this purchase date).
+  if (atOffset(year, month, ELSS_OFFSET)) {
+    out.push(tx(dt(year, month, 25, 10), 50_000, "DEBIT",
       "UPI/AXISMF@AXIS/ELSS TAX SAVER FUND LUMPSUM", "UPI"));
   }
 
   // Apr 2026 — Ugadi shopping
-  if (year === 2026 && month === 4) {
-    out.push(tx(dt(2026, 4, 1, 11), 4_200, "DEBIT",
+  if (isSeason(year, month, 4)) {
+    out.push(tx(dt(year, 4, 1, 11), 4_200, "DEBIT",
       "UPI/AMAZON@AMAZONPAY/UGADI SHOPPING", "UPI"));
   }
 
   // May 2026 — Apollo pharmacy (health)
-  if (year === 2026 && month === 5) {
-    out.push(tx(dt(2026, 5, 10, 12), 4_500, "DEBIT",
+  if (isSeason(year, month, 5)) {
+    out.push(tx(dt(year, 5, 10, 12), 4_500, "DEBIT",
       "UPI/APOLLO247@ICICI/PHARMACY & CONSULTATION", "UPI"));
   }
 
@@ -314,31 +366,31 @@ function axisMonthTxs(year: number, month: number): AATransaction[] {
 
   // ── Month-specific CC events ──
 
-  // Nov 2025 — Diwali CC shopping
-  if (year === 2025 && month === 11) {
-    out.push(tx(dt(2025, 11, 1, 15), 12_500, "DEBIT",
+  // Diwali CC shopping
+  if (isSeason(year, month, 11)) {
+    out.push(tx(dt(year, 11, 1, 15), 12_500, "DEBIT",
       "AMAZON.IN/DIWALI SALE ELECTRONICS", "ONLINE"));
-    out.push(tx(dt(2025, 11, 6, 12), 7_200, "DEBIT",
+    out.push(tx(dt(year, 11, 6, 12), 7_200, "DEBIT",
       "SAMSUNG AUTHORISED STORE/WHITEFIELD BENGALURU", "POS"));
   }
 
-  // Dec 2025 — Goa hotel + flight
-  if (year === 2025 && month === 12) {
-    out.push(tx(dt(2025, 12, 10, 9), 14_500, "DEBIT",
+  // Goa hotel + flight
+  if (isSeason(year, month, 12)) {
+    out.push(tx(dt(year, 12, 10, 9), 14_500, "DEBIT",
       "MAKEMYTRIP/GOA RETURN FLIGHT 2 PAX", "ONLINE"));
-    out.push(tx(dt(2025, 12, 20, 15), 9_800, "DEBIT",
+    out.push(tx(dt(year, 12, 20, 15), 9_800, "DEBIT",
       "TREEBO HOTELS/GOA CANDOLIM/2 NIGHTS", "ONLINE"));
   }
 
-  // Feb 2026 — Valentine's gifts on CC
-  if (year === 2026 && month === 2) {
-    out.push(tx(dt(2026, 2, 13, 14), 4_800, "DEBIT",
+  // Valentine's gifts on CC
+  if (isSeason(year, month, 2)) {
+    out.push(tx(dt(year, 2, 13, 14), 4_800, "DEBIT",
       "TANISHQ/ORION MALL BENGALURU", "POS"));
   }
 
-  // Apr 2026 — Annual physical / health check
-  if (year === 2026 && month === 4) {
-    out.push(tx(dt(2026, 4, 15, 9), 3_200, "DEBIT",
+  // Annual physical / health check
+  if (isSeason(year, month, 4)) {
+    out.push(tx(dt(year, 4, 15, 9), 3_200, "DEBIT",
       "APOLLO HOSPITAL/JAYANAGAR BENGALURU", "POS"));
   }
 
@@ -348,19 +400,14 @@ function axisMonthTxs(year: number, month: number): AATransaction[] {
 // ─── ICICI Fixed Deposit ───────────────────────────────────────────────────────
 
 function iciciFDTxs(): AATransaction[] {
-  // Only shows interest credits (principal stays put)
-  const quarters = [
-    { year: 2025, month: 10, day: 5 },
-    { year: 2026, month: 1,  day: 5 },
-    { year: 2026, month: 4,  day: 5 },
-    { year: 2026, month: 7,  day: 2 }, // partial month
-  ];
-  return quarters.map((q) =>
+  // Only interest credits — the principal predates the window and stays put,
+  // which is why the portfolio page refuses to quote a return on this account.
+  return MONTHS.filter((m) => hasFDInterest(m.year, m.month)).map((m) =>
     tx(
-      dt(q.year, q.month, q.day, 11),
+      dt(m.year, m.month, 5, 11),
       3_600,
       "CREDIT",
-      `FD INT CR/FD NO 005681234/PERIOD ${q.year}-${String(q.month).padStart(2, "0")}/ICICI BANK`,
+      `FD INT CR/FD NO 005681234/PERIOD ${m.year}-${String(m.month).padStart(2, "0")}/ICICI BANK`,
       "INTERNAL",
     ),
   );
@@ -378,39 +425,31 @@ function zerodhaMonthTxs(year: number, month: number): AATransaction[] {
   out.push(tx(dt(year, month, 7, 9), 3_000, "DEBIT",
     "SIP/MIRAE ASSET LARGE & MIDCAP FUND DIRECT-G", "SIP"));
 
-  // Month-specific equity buys
-  if (year === 2025 && month === 8) {
-    out.push(tx(dt(2025, 8, 15, 10), 41_200, "DEBIT",
-      "BUY/TCS/10 SHARES @ ₹4,120.00/NSE", "EQUITY"));
-  }
-  if (year === 2025 && month === 9) {
-    out.push(tx(dt(2025, 9, 10, 10), 25_200, "DEBIT",
-      "BUY/HDFCBANK/15 SHARES @ ₹1,680.00/NSE", "EQUITY"));
-  }
-  if (year === 2025 && month === 11) {
-    out.push(tx(dt(2025, 11, 18, 10), 18_700, "DEBIT",
-      "BUY/INFY/5 SHARES @ ₹3,740.00/NSE", "EQUITY"));
-  }
-  if (year === 2026 && month === 2) {
-    out.push(tx(dt(2026, 2, 5, 10), 8_250, "DEBIT",
-      "BUY/RELIANCE/3 SHARES @ ₹2,750.00/NSE", "EQUITY"));
-  }
-  if (year === 2026 && month === 3) {
-    out.push(tx(dt(2026, 3, 25, 10), 50_000, "DEBIT",
-      "BUY/AXISMF/ELSS TAX SAVER FUND DIRECT-G LUMPSUM", "MF"));
-  }
-  if (year === 2026 && month === 5) {
-    out.push(tx(dt(2026, 5, 12, 10), 16_800, "DEBIT",
-      "BUY/HDFCBANK/10 SHARES @ ₹1,680.00/NSE", "EQUITY"));
+  // Purchase leg — paired with the bank debit in hdfcMonthTxs. Prices are the
+  // sample purchase prices; see holding-detail-sheet.tsx on why these are
+  // never reconciled against live quotes.
+  for (const buy of EQUITY_BUYS) {
+    if (!atOffset(year, month, buy.offset)) continue;
+    out.push(tx(dt(year, month, buy.day, 10), buy.amount, "DEBIT", buy.narration, "EQUITY"));
   }
 
-  // Dividends (quarterly: Nov 2025, Feb 2026, May 2026)
-  if ((year === 2025 && month === 11) || (year === 2026 && (month === 2 || month === 5))) {
+  // ELSS lumpsum — purchase leg for the bank debit at the same offset. Kept
+  // separate from EQUITY_BUYS because it is a fund, and it is the holding
+  // lockin.ts asserts on.
+  if (atOffset(year, month, ELSS_OFFSET)) {
+    out.push(tx(dt(year, month, 25, 10), 50_000, "DEBIT",
+      "BUY/AXISMF/ELSS TAX SAVER FUND DIRECT-G LUMPSUM", "MF"));
+  }
+
+  // TCS dividends, quarterly from offset 3 (that position opens at offset 0)
+  const divIdx = monthIdx(year, month);
+  if (divIdx >= 3 && (divIdx - 3) % 3 === 0) {
     out.push(tx(dt(year, month, 20, 10), 850, "CREDIT",
       "DIVIDEND/TCS/INTERIM DIV ₹85/SHARE/10 SHARES", "DIVIDEND"));
   }
-  if (year === 2026 && month === 3) {
-    out.push(tx(dt(2026, 3, 15, 10), 450, "CREDIT",
+  // One INFY final dividend, after that position exists (offset 3)
+  if (atOffset(year, month, 7)) {
+    out.push(tx(dt(year, month, 15, 10), 450, "CREDIT",
       "DIVIDEND/INFY/FINAL DIV ₹90/SHARE/5 SHARES", "DIVIDEND"));
   }
 

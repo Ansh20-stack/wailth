@@ -21,6 +21,13 @@ import { lintAnswer } from "../src/lib/ai/lint";
 import { acquireTurn, __resetLimits } from "../src/lib/ai/request-limits";
 import { buildLockInFacts } from "../src/lib/ai/lockin";
 import { compareToIndex } from "../src/lib/benchmark";
+import {
+  getInvestmentTransactions,
+  getTransactions,
+  getNetWorth,
+  getNetWorthHistory,
+  currentMonth,
+} from "../src/lib/financial-data";
 
 let passed = 0;
 function check(name: string, fn: () => void | Promise<void>) {
@@ -471,6 +478,98 @@ async function main() {
       ),
       null,
     );
+  });
+
+  console.log("AA feed currency (guards the rolling window):");
+  await check("newest transaction is recent — the feed follows the wall clock", async () => {
+    const rows = await getInvestmentTransactions();
+    assert.ok(rows.length > 0, "investment feed is empty");
+    const newest = rows[0].date; // sorted newest-first
+    const ageDays = (Date.now() - newest.getTime()) / 86_400_000;
+    // A hardcoded month list going stale is invisible until every surface
+    // reads zero, so fail loudly here instead.
+    assert.ok(
+      ageDays < 40,
+      `newest feed transaction is ${Math.round(ageDays)} days old — the AA window has gone stale`,
+    );
+  });
+
+  await check("the window spans a full year of history, not just recent months", async () => {
+    const rows = await getInvestmentTransactions();
+    const oldest = rows[rows.length - 1].date;
+    const spanMonths =
+      (new Date().getFullYear() - oldest.getFullYear()) * 12 +
+      (new Date().getMonth() - oldest.getMonth());
+    assert.ok(spanMonths >= 11, `feed only spans ${spanMonths} months`);
+  });
+
+  await check("a locked ELSS holding stays inside its lock-in as the window rolls", async () => {
+    const rows = await getInvestmentTransactions({ search: "ELSS" });
+    assert.ok(rows.length > 0, "no ELSS purchase in the feed");
+    const bought = rows[0].date;
+    const monthsHeld =
+      (new Date().getFullYear() - bought.getFullYear()) * 12 +
+      (new Date().getMonth() - bought.getMonth());
+    assert.ok(
+      monthsHeld < 36,
+      `ELSS is ${monthsHeld} months old — it has aged out of lock-in, so lockin.ts has nothing to assert`,
+    );
+  });
+
+  await check("the current month is never wholly empty mid-month", async () => {
+    const day = new Date().getDate();
+    const rows = await getTransactions("", { month: currentMonth() });
+    // Early in a month a real month-to-date feed is legitimately sparse; from
+    // the 5th onward there must be something.
+    if (day >= 5) {
+      assert.ok(rows.length > 0, "current month has no transactions");
+    }
+  });
+
+  console.log("Net worth reconstruction:");
+  await check("series ends exactly at the live reported net worth", async () => {
+    const [history, live] = await Promise.all([getNetWorthHistory(), getNetWorth()]);
+    assert.strictEqual(history.length, 12, "expected 12 monthly points");
+    assert.strictEqual(
+      history[history.length - 1].value,
+      Math.round(live),
+      "chart would disagree with the headline figure",
+    );
+  });
+
+  await check("every demat purchase is funded by a matching bank debit", async () => {
+    // Without the funding leg, net worth grows by the purchase amount out of
+    // nowhere — invisible in the spending figures, obvious in the net worth
+    // chart. This is the invariant that caught exactly that bug.
+    const buys = (await getInvestmentTransactions()).filter(
+      (t) => t.type === "DEBIT" && /^(BUY|SIP)\//.test(t.narration),
+    );
+    assert.ok(buys.length > 0, "no purchases in the feed");
+
+    for (const buy of buys) {
+      const month = `${buy.date.getFullYear()}-${String(buy.date.getMonth() + 1).padStart(2, "0")}`;
+      const bankRows = await getTransactions("", { month });
+      const funded = bankRows.some(
+        (r) => r.type === "expense" && Math.round(r.amount) === Math.round(buy.amount),
+      );
+      assert.ok(
+        funded,
+        `${buy.narration} (${month}, ₹${buy.amount}) has no matching bank debit`,
+      );
+    }
+  });
+
+  await check("net worth moves by a plausible amount each month", async () => {
+    const history = await getNetWorthHistory();
+    for (let i = 1; i < history.length; i++) {
+      const delta = history[i].value - history[i - 1].value;
+      // Monthly income is ₹85k; a jump far above that means money appeared
+      // from nowhere rather than being transferred between accounts.
+      assert.ok(
+        Math.abs(delta) < 150_000,
+        `${history[i].month} moved ₹${delta} — check double-entry`,
+      );
+    }
   });
 
   console.log(`\n${passed} checks passed.`);

@@ -2,18 +2,30 @@
 
 import { Line, LineChart, ResponsiveContainer, Tooltip } from "recharts";
 
-const DATA = [
-  24250, 24180, 24320, 24150, 24420, 24380, 24510, 24460, 24620, 24580,
-  24720, 24690, 24810, 24750, 24880, 24820, 24950, 24890, 25020, 24980,
-  25100, 25050, 25180, 25130, 25220, 25180, 25310, 25260, 25350, 25290,
-].map((value, i) => ({ day: i + 1, value }));
+interface Props {
+  /** Real daily closes from getMarketBrief(), oldest first. */
+  data: { day: number; value: number }[];
+  indexName: string;
+}
 
-export function MarketWatchChart() {
+export function MarketWatchChart({ data, indexName }: Props) {
+  if (data.length < 2) {
+    return (
+      <p className="px-4 pb-3 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+        Market history unavailable right now.
+      </p>
+    );
+  }
+
+  // Direction over the window, so the line agrees with the index tile above it.
+  const up = data[data.length - 1].value >= data[0].value;
+  const stroke = up ? "#047857" : "#e11d48";
+
   return (
     <ResponsiveContainer width="100%" height={88}>
-      <LineChart data={DATA} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+      <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
         <Tooltip
-          formatter={(v) => [`${Number(v).toLocaleString("en-IN")}`, "Nifty 50"]}
+          formatter={(v) => [`${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, indexName]}
           labelFormatter={() => ""}
           contentStyle={{
             border: "1px solid oklch(0.922 0 0)",
@@ -26,10 +38,10 @@ export function MarketWatchChart() {
         <Line
           type="monotone"
           dataKey="value"
-          stroke="#FE4800"
+          stroke={stroke}
           strokeWidth={1.5}
           dot={false}
-          activeDot={{ r: 3, fill: "#FE4800", strokeWidth: 0 }}
+          activeDot={{ r: 3, fill: stroke, strokeWidth: 0 }}
         />
       </LineChart>
     </ResponsiveContainer>

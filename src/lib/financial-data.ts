@@ -48,6 +48,7 @@ function categorize(narration: string, mode: string): string {
   if ((n.includes("nippon") || n.includes("mirae")) && n.includes("amc")) return "Savings transfer";
   if (n.includes(".amc@")) return "Savings transfer";
   if (n.startsWith("epf") || m === "epf") return "Savings transfer";
+  if (n.includes("zerodha") || n.includes("funds transfer to trading")) return "Savings transfer";
   if (n.includes("recurring deposit") || n.includes("/rd/") || n.includes("rd instal")) return "Savings transfer";
 
   // Financial — insurance premiums, EMIs, loans
@@ -212,6 +213,7 @@ const loadAccounts = cache(async (): Promise<AccountData[]> => {
 // investment-side and shown only in net worth.
 const TRANSACTIONAL_FI_TYPES = new Set(["DEPOSIT", "CREDIT_CARD"]);
 
+
 // ─── Normalisation ─────────────────────────────────────────────────────────────
 
 function toRow(raw: AATransaction, acc: AccountData): TransactionRow | null {
@@ -241,6 +243,30 @@ function toRow(raw: AATransaction, acc: AccountData): TransactionRow | null {
 function parseMonth(month: string): [Date, Date] {
   const [year, m] = month.split("-").map(Number);
   return [new Date(year, m - 1, 1), new Date(year, m, 1)];
+}
+
+/**
+ * Net change in one account's balance during `monthKey`, from its own rows.
+ *
+ * The sign convention differs by account type and the distinction matters:
+ * on a bank or card account a DEBIT is money leaving, but on a demat, PF or
+ * deposit account the feed reports movements INTO the holding, so a DEBIT (a
+ * buy, an instalment) increases what the account is worth. Getting this
+ * backwards would make investing look like spending.
+ */
+function monthlyFlow(acc: AccountData, monthKey: string): number {
+  const transactional = TRANSACTIONAL_FI_TYPES.has(acc.fiType);
+  // Same local-time bucketing as monthRows(), so a transaction near a month
+  // boundary lands in the same month here as it does in the spending figures.
+  const [from, to] = parseMonth(monthKey);
+
+  return acc.transactions.reduce((sum, t) => {
+    const d = new Date(t.date);
+    if (d < from || d >= to) return sum;
+    const credit = t.type === "CREDIT";
+    if (transactional) return sum + (credit ? t.amount : -t.amount);
+    return sum + t.amount; // buys, contributions and interest all add value
+  }, 0);
 }
 
 async function monthRows(month: string): Promise<TransactionRow[]> {
@@ -371,42 +397,46 @@ export async function getNetWorth(): Promise<number> {
 }
 
 /**
- * Approximate net worth history over the last 12 months.
- * Derived from current net worth and estimated monthly savings trajectory.
+ * Net worth month by month, reconstructed from real account flows.
+ *
+ * The AA feed reports a current balance per account plus every transaction, but
+ * no balance history — so we walk backwards from today's reported balances,
+ * undoing each month's net movement. Every point is therefore derived, not
+ * estimated.
+ *
+ * One documented limitation: market-linked holdings appreciate, and that
+ * appreciation is not a transaction, so walking back through the demat account
+ * removes only the money paid in. Historical points value that sleeve at cost
+ * basis — the same reason the portfolio page refuses a per-holding P&L figure.
+ * The newest point is always the live reported total, so the chart and the
+ * headline never disagree.
  */
 export async function getNetWorthHistory(): Promise<
   { month: string; label: string; value: number }[]
 > {
-  const currentNW = await getNetWorth();
-
-  // Estimated month-over-month net worth growth (oldest → newest, 12 entries)
-  // Based on ~₹33K monthly savings + investment appreciation + bonuses
-  const monthlyDeltas = [
-    28_500, 31_000, 29_500, 54_000, // Aug–Nov 2025 (Nov: Diwali bonus)
-    47_000, 32_000, 83_000, 35_000, // Dec 2025 (YE bonus) – Mar 2026 (ELSS heavy)
-    38_500, 52_000, 38_500, 34_000, // Apr–Jul 2026
-  ];
-
-  // Walk backwards from the live figure so the series ALWAYS ends at the
-  // actual current net worth — a chart showing ₹8.92L next to a table saying
-  // ₹9.26L reads as a data bug to the user. (Uses the last 11 deltas as the
-  // 11 transitions between 12 points.)
+  const accounts = await loadAccounts();
   const now = new Date();
-  const values: number[] = new Array(12);
-  values[11] = currentNW;
-  for (let k = 10; k >= 0; k--) {
-    values[k] = values[k + 1] - (monthlyDeltas[k + 1] ?? 0);
-  }
 
-  const result: { month: string; label: string; value: number }[] = [];
+  const months: { key: string; label: string }[] = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const label = d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-    result.push({ month: key, label, value: Math.round(values[11 - i]) });
+    months.push({
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
+    });
   }
 
-  return result;
+  const flows = months.map(({ key }) =>
+    accounts.reduce((sum, acc) => sum + monthlyFlow(acc, key), 0),
+  );
+
+  const values: number[] = new Array(months.length);
+  values[months.length - 1] = accounts.reduce((sum, a) => sum + (a.balance ?? 0), 0);
+  for (let i = months.length - 2; i >= 0; i--) {
+    values[i] = values[i + 1] - flows[i + 1];
+  }
+
+  return months.map((m, i) => ({ ...m, month: m.key, value: Math.round(values[i]) }));
 }
 
 export async function getMonthlyHistory(n: number): Promise<{
