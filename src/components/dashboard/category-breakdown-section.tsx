@@ -1,5 +1,7 @@
 "use client";
 
+import { CATEGORY_ICONS } from "@/lib/transaction-categories";
+
 import { useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { DONUT_COLORS } from "./category-donut-chart";
@@ -26,12 +28,6 @@ interface Props {
   incomeSources: IncomeSource[];
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  Food: "🍔", Groceries: "🛒", Transport: "🚗", Housing: "🏠",
-  Subscriptions: "📱", Utilities: "💡", Health: "💊", Shopping: "🛍️",
-  Entertainment: "🎬", Investments: "📈", Insurance: "🛡️", EMI: "🏦",
-  Cash: "💵", Income: "💰", Other: "📦",
-};
 
 function fmt(n: number) {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
@@ -116,7 +112,7 @@ export function CategoryBreakdownSection({
         <div>
           {/* Income donut */}
           <div className="relative" style={{ height: 260 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
                   data={[{ name: "Income", value: totalIncome }]}
@@ -166,7 +162,7 @@ export function CategoryBreakdownSection({
         <div>
           {/* Budget donut */}
           <div className="relative" style={{ height: 260 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
                   data={budgetDonutData}
@@ -233,7 +229,7 @@ export function CategoryBreakdownSection({
         <div>
           {/* Donut */}
           <div className="relative" style={{ height: 260 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
                   data={donutData}

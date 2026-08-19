@@ -24,9 +24,17 @@ function fmt(n: number) {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 }
 
-function relativeDay(d: Date | null) {
+/**
+ * Age of an account's last activity, relative to `now`.
+ *
+ * `now` is passed in rather than read from the clock: this component renders on
+ * the server and again on the client, and a reading taken at each would
+ * occasionally land in different day buckets ("Yesterday" vs "2 days ago"),
+ * which React reports as a hydration mismatch.
+ */
+function relativeDay(d: Date | null, now: number) {
   if (!d) return "No activity on record";
-  const days = Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000);
+  const days = Math.floor((now - new Date(d).getTime()) / 86_400_000);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 30) return `${days} days ago`;
@@ -101,10 +109,13 @@ export function PortfolioOverview({
   portfolio: p,
   benchmarks,
   quotes,
+  renderedAt,
 }: {
   portfolio: Portfolio;
   benchmarks: Partial<Record<BenchmarkKey, BenchmarkComparison | null>>;
   quotes: Record<string, Quote | null>;
+  /** Server-rendered timestamp, so relative labels agree across hydration. */
+  renderedAt: number;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [chartType, setChartType] = useState<"area" | "compare">("area");
@@ -191,7 +202,7 @@ export function PortfolioOverview({
                             {a.name}
                           </span>
                           <span className="block truncate text-[11px] text-muted-foreground">
-                            • {relativeDay(a.lastActivity)}
+                            • {relativeDay(a.lastActivity, renderedAt)}
                           </span>
                         </span>
                         <span className="shrink-0 text-right">

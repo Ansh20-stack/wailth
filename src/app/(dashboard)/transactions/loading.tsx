@@ -3,14 +3,14 @@ export default function SpendingsLoading() {
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#F6F5F3]">
 
       {/* Header */}
-      <header className="shrink-0 bg-white px-8 pt-6 pb-0">
+      <header className="shrink-0 bg-white px-4 pt-6 pb-0 sm:px-8">
         <div className="h-8 w-36 animate-pulse rounded-lg bg-muted" />
         <div className="mt-4 h-px bg-border" />
       </header>
 
-      <div className="flex flex-1 mt-6 overflow-hidden">
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="space-y-8 px-8 pb-7">
+      <div className="mt-6 flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <main className="min-w-0 flex-1 lg:overflow-y-auto">
+          <div className="space-y-8 px-4 pb-7 sm:px-8">
 
             {/* Hero card */}
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
@@ -44,7 +44,7 @@ export default function SpendingsLoading() {
             </div>
 
             {/* Two panels */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
               {[0, 1].map((i) => (
                 <div key={i} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                   <div className="px-4 pt-4 pb-3">
@@ -93,7 +93,7 @@ export default function SpendingsLoading() {
         </main>
 
         {/* Aside */}
-        <aside className="w-[272px] shrink-0 overflow-y-auto px-4 pb-5 space-y-4 bg-[#F6F5F3]">
+        <aside className="w-full space-y-4 bg-[#F6F5F3] px-4 pb-5 lg:w-[272px] lg:shrink-0 lg:overflow-y-auto">
 
           {/* Income card */}
           <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">

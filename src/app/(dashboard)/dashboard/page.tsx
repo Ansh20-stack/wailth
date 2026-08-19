@@ -78,7 +78,7 @@ export default async function DashboardPage() {
     <div className="flex h-full w-full flex-col overflow-hidden">
 
       {/* Header */}
-      <header className="shrink-0 px-8 pt-6 pb-0 bg-white">
+      <header className="shrink-0 bg-white px-4 pt-6 pb-0 sm:px-8">
         <div className="flex items-end justify-between">
           <div>
             <h1 className="font-jakarta text-[28px] font-bold tracking-tight text-foreground leading-none">
@@ -97,11 +97,11 @@ export default async function DashboardPage() {
         <div className="mt-4 h-px bg-border" />
       </header>
 
-      <div className="flex flex-1 mt-6 overflow-hidden">
+      <div className="mt-6 flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
 
         {/* ── Main ── */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[820px] space-y-8 px-8 pb-7">
+        <main className="min-w-0 flex-1 lg:overflow-y-auto">
+          <div className="mx-auto max-w-[820px] space-y-8 px-4 pb-7 sm:px-8">
 
             {/* Net Worth */}
             <div style={{
@@ -155,7 +155,7 @@ export default async function DashboardPage() {
                 </p>
               </div>
 
-              <div className="px-5 grid grid-cols-[1fr_auto] gap-8">
+              <div className="grid gap-6 px-5 md:grid-cols-[1fr_auto] md:gap-8">
                 <SpendingCalendar
                   data={calendarData}
                   month={month}
@@ -163,7 +163,7 @@ export default async function DashboardPage() {
                 />
 
                 {/* Recent transactions */}
-                <div className="w-[220px] shrink-0">
+                <div className="w-full md:w-[220px] md:shrink-0">
                   <p className="mb-3 text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
                     Recent
                   </p>
@@ -204,7 +204,7 @@ export default async function DashboardPage() {
         </main>
 
         {/* ── Right panel ── */}
-        <aside className="w-[272px] shrink-0 overflow-y-auto px-4 pb-5 space-y-4">
+        <aside className="w-full space-y-4 px-4 pb-5 lg:w-[272px] lg:shrink-0 lg:overflow-y-auto">
 
           {/* Personal Recap */}
           <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">

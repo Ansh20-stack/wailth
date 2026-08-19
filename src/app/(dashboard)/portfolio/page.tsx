@@ -54,7 +54,7 @@ export default async function PortfolioPage({ searchParams }: Props) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       {/* Header */}
-      <header className="shrink-0 bg-white px-8 pt-6 pb-5">
+      <header className="shrink-0 bg-white px-4 pt-6 pb-5 sm:px-8">
         <h1 className="font-jakarta text-[28px] font-bold leading-none tracking-tight text-foreground">
           Portfolio
         </h1>
@@ -65,9 +65,14 @@ export default async function PortfolioPage({ searchParams }: Props) {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-8 pt-5 pb-8">
+      <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-8">
         {activeTab === "Overview" ? (
-          <PortfolioOverview portfolio={p} benchmarks={{ nifty, sensex }} quotes={quotes} />
+          <PortfolioOverview
+            portfolio={p}
+            benchmarks={{ nifty, sensex }}
+            quotes={quotes}
+            renderedAt={p.asOf}
+          />
         ) : (
           <div className="max-w-[900px] space-y-4">
             <Card>

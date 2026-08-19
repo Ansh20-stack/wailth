@@ -66,7 +66,7 @@ export function CategoryDonutChart({ categories, totalExpenses, budget }: Props)
 
       {/* Donut */}
       <div className="relative mt-1" style={{ height: 172 }}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={172}>
           <PieChart>
             <Pie
               data={data}

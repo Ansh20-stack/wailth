@@ -299,18 +299,18 @@ export default async function SpendingsPage({ searchParams }: Props) {
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#F6F5F3]">
 
       {/* Header */}
-      <header className="shrink-0 bg-white px-8 pt-6 pb-0">
+      <header className="shrink-0 bg-white px-4 pt-6 pb-0 sm:px-8">
         <h1 className="font-jakarta text-[28px] font-bold leading-none tracking-tight text-foreground">
           Spending
         </h1>
         <div className="mt-4 h-px bg-border" />
       </header>
 
-      <div className="flex flex-1 mt-4 overflow-hidden">
+      <div className="mt-4 flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
 
         {/* Main */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="space-y-6 px-8 pb-7">
+        <main className="min-w-0 flex-1 lg:overflow-y-auto">
+          <div className="space-y-6 px-4 pb-7 sm:px-8">
 
             <Suspense fallback={<div className="h-8" />}>
               <PillTabBar tabs={SPENDINGS_TABS} active={activeTab} />
@@ -379,7 +379,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
                 </div>
 
                 {/* Two panels */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
                     <div className="px-4 pt-4 pb-3">
                       <CardLabel variant="card">Latest Transactions</CardLabel>
@@ -640,7 +640,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
 
         {/* Aside — hidden on Breakdown tab */}
         {activeTab !== "Breakdown" && (
-          <aside className="w-[272px] shrink-0 overflow-y-auto px-4 pt-[68px] pb-5 flex flex-col gap-4 bg-[#F6F5F3]">
+          <aside className="flex w-full flex-col gap-4 bg-[#F6F5F3] px-4 pb-5 lg:w-[272px] lg:shrink-0 lg:overflow-y-auto lg:pt-[68px]">
 
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               <div className="px-4 pt-4">

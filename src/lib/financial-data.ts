@@ -333,7 +333,7 @@ export async function getSpendingByDay(
   const dayMap = new Map<number, number>();
 
   for (const r of rows) {
-    if (r.type === "expense" && r.category !== "Investments") {
+    if (r.type === "expense" && !TRANSFER_CATEGORIES.has(r.category)) {
       const day = r.date.getDate();
       dayMap.set(day, (dayMap.get(day) ?? 0) + r.amount);
     }

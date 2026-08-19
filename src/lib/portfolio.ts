@@ -99,6 +99,11 @@ export interface InvestedPoint {
 }
 
 export interface Portfolio {
+  /**
+   * When this snapshot was derived. Callers use it for relative labels so a
+   * server render and its hydration agree on the day.
+   */
+  asOf: number;
   /** AA-reported value across every investment account. */
   totalValue: number;
   accounts: PortfolioAccount[];
@@ -465,6 +470,7 @@ export async function getPortfolio(): Promise<Portfolio> {
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   return {
+    asOf: now.getTime(),
     totalValue,
     accounts,
     allocation,
