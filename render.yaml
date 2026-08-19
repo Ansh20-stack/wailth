@@ -1,0 +1,67 @@
+# Render Blueprint — deploy with New → Blueprint, point it at this repo.
+#
+# Everything not marked `sync: false` is set here. The ones that are marked
+# expect a value pasted in the dashboard, because they are secrets or depend on
+# the URL Render assigns.
+services:
+  - type: web
+    name: wailth
+    runtime: node
+    plan: free
+    # Supabase for this project lives in ap-southeast-1; keeping the app in the
+    # same region keeps database round-trips off the far side of the planet.
+    region: singapore
+    branch: feat/ai-advisor-pipeline
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    # /login renders without a session, so it is a truthful liveness signal.
+    # "/" redirects, and every dashboard route 307s to login.
+    healthCheckPath: /login
+    # Keep this at one instance. Both rate limiters (request-limits.ts,
+    # nim-limiter.ts) hold state in module memory, so a second instance makes
+    # the shared NIM key limiter bypassable.
+    numInstances: 1
+    envVars:
+      # --- set by this file ---
+      - key: NODE_ENV
+        value: production
+      # NextAuth v5 only trusts the host automatically on Vercel. Without this,
+      # every login fails with UntrustedHost and /api/auth/session returns 500.
+      # Verified against a local production build before writing this.
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      # Runs the whole pipeline on NVIDIA NIM's free tier.
+      - key: NIM_MODE
+        value: "true"
+      - key: BANK_PROVIDER
+        value: mock
+
+      # --- paste these in the dashboard ---
+      # Pooled Supabase connection string.
+      - key: DATABASE_URL
+        sync: false
+      # Direct (non-pooler) connection — migrations and seeding use this.
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      # https://<this-service>.onrender.com — known only after the first deploy.
+      # Read at runtime by email.ts, so setting it later needs no rebuild.
+      # Left unset, password-reset links point at localhost.
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      # NOTE: .env contains NVIDIA_API_KEY and TAVILY_API_KEY twice, empty on
+      # lines 21-22 and real on lines 37-38. Use the line 37/38 values.
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # Only needed while "Continue with Google" is on the login screen. The
+      # redirect URI https://<service>.onrender.com/api/auth/callback/google
+      # must be registered in Google Cloud Console or the button errors.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
