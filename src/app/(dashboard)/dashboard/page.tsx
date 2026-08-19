@@ -12,12 +12,11 @@ import {
   getNetWorth,
   getNetWorthHistory,
   getSpendingCalendarData,
+  getSpendingBaseline,
   currentMonth,
 } from "@/lib/financial-data";
 
 export const metadata = { title: "Dashboard | WAILTH" };
-
-const BUDGET = 60_000;
 
 function SectionLink({ href, label, className }: { href?: string; label: string; className?: string }) {
   const cls = `text-[11px] font-medium tracking-widest uppercase transition-colors inline-flex items-center gap-0.5 ${className ?? "text-muted-foreground hover:text-foreground"}`;
@@ -40,7 +39,7 @@ export default async function DashboardPage() {
   const month = currentMonth();
   const now = new Date();
 
-  const [market, summary, recentRows, calendarData, netWorth, netWorthHistory] =
+  const [market, summary, recentRows, calendarData, netWorth, netWorthHistory, baseline] =
     await Promise.all([
       getMarketBrief(),
       getTransactionSummary(userId, month),
@@ -48,13 +47,16 @@ export default async function DashboardPage() {
       getSpendingCalendarData(month),
       getNetWorth(),
       getNetWorthHistory(),
+      getSpendingBaseline(),
     ]);
 
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const budgetSpent = summary.totalExpenses;
-  const budgetPct = Math.min(100, Math.round((budgetSpent / BUDGET) * 100));
+  // Baseline derived from the user's own trailing months, not a fixed target.
+  const budget = baseline.amount;
+  const budgetPct = budget > 0 ? Math.min(100, Math.round((budgetSpent / budget) * 100)) : 0;
 
   const recentTxs = recentRows.slice(0, 6);
 
@@ -162,7 +164,7 @@ export default async function DashboardPage() {
                 </p>
                 <p className="mt-1 flex items-center gap-1 text-[13px] text-muted-foreground font-normal">
                   <ArrowDownRight className="size-3.5 text-rose-500" />
-                  of ₹{fmt(BUDGET)} budget
+                  of ₹{fmt(budget)} typical ({baseline.monthsUsed}-month median)
                 </p>
               </div>
 
@@ -272,7 +274,7 @@ export default async function DashboardPage() {
                   <span className="font-sans">₹</span>{fmt(budgetSpent)}
                 </p>
                 <span className="text-[12px] text-muted-foreground">
-                  of <span className="font-sans">₹</span>{fmt(BUDGET)}
+                  of <span className="font-sans">₹</span>{fmt(budget)}
                 </span>
               </div>
               <div className="mt-3 space-y-1">

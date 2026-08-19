@@ -14,6 +14,7 @@ import {
   getMonthlyHistory,
   getWeeklyHistory,
   getRecurringMerchants,
+  getSpendingBaseline,
   getMerchantHistory,
   currentMonth,
   prevMonth,
@@ -30,7 +31,6 @@ import { ForYouStrip } from "@/components/dashboard/for-you-strip";
 
 export const metadata = { title: "Spendings | WAILTH" };
 
-const BUDGET = 60000;
 const SUBSCRIPTION_CATEGORIES = new Set(["Entertainment"]);
 
 function fmt(n: number) {
@@ -120,7 +120,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
     }
   }
 
-  const [summary, currentSpend, prevSpend, categories, transactions, prevCategoryData, monthlyHistory, weeklyHistory, recurringMerchants] = await Promise.all([
+  const [summary, currentSpend, prevSpend, categories, transactions, prevCategoryData, monthlyHistory, weeklyHistory, recurringMerchants, spendingBaseline] = await Promise.all([
     getTransactionSummary(userId, month),
     getSpendingByDay(userId, month),
     getSpendingByDay(userId, compareMonth),
@@ -130,6 +130,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
     getMonthlyHistory(18),
     getWeeklyHistory(6),
     getRecurringMerchants(),
+    getSpendingBaseline(),
   ]);
 
   const chartData = currentSpend.map((d, i) => ({
@@ -190,11 +191,13 @@ export default async function SpendingsPage({ searchParams }: Props) {
 
   const expenseCategories = categories.filter((c) => c.category !== "Income");
   const topCategory = expenseCategories[0] ?? null;
-  const remaining = BUDGET - summary.totalExpenses;
+  const remaining = spendingBaseline.amount - summary.totalExpenses;
   const curLabel = shortMonth(month);
   const prevLabel = shortMonth(compareMonth);
   const prevTotal = prevSpend.reduce((s, d) => s + d.amount, 0);
-  const pct = Math.min(100, Math.round((summary.totalExpenses / BUDGET) * 100));
+  const pct = spendingBaseline.amount > 0
+    ? Math.min(100, Math.round((summary.totalExpenses / spendingBaseline.amount) * 100))
+    : 0;
   const delta = prevTotal > 0 ? summary.totalExpenses - prevTotal : null;
 
   const salaryTx = transactions.find((tx) => tx.type === "income");
@@ -228,8 +231,8 @@ export default async function SpendingsPage({ searchParams }: Props) {
       badge: "Budget",
       metric: remaining >= 0 ? `₹${fmt(remaining)}` : `₹${fmt(Math.abs(remaining))} over`,
       description: remaining >= 0
-        ? `Remaining from your ₹${fmt(BUDGET)} budget`
-        : `Over your ₹${fmt(BUDGET)} budget`,
+        ? `Left vs your ₹${fmt(spendingBaseline.amount)} typical month`
+        : `Over your ₹${fmt(spendingBaseline.amount)} typical month`,
     },
     {
       badge: "Income",
@@ -353,14 +356,14 @@ export default async function SpendingsPage({ searchParams }: Props) {
                   <div className="mt-3">
                     <CumulativeSpendingChart
                       data={chartData}
-                      budget={BUDGET}
+                      budget={spendingBaseline.amount}
                       currentLabel={curLabel}
                       previousLabel={prevLabel}
                     />
                   </div>
                   <div className="px-5 pt-3 pb-4">
                     <div className="flex items-center justify-between mb-1.5">
-                      <p className="text-[10px] text-muted-foreground">{pct}% of ₹{fmt(BUDGET)} monthly budget used</p>
+                      <p className="text-[10px] text-muted-foreground">{pct}% of your ₹{fmt(spendingBaseline.amount)} typical month</p>
                       <p className={`text-[10px] font-medium ${remaining >= 0 ? "text-emerald-600" : "text-rose-500"}`}>
                         {remaining >= 0 ? "+" : "−"}₹{fmt(Math.abs(remaining))} {remaining >= 0 ? "left" : "over"}
                       </p>
@@ -453,7 +456,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
                       prevCategories={prevCategoryData}
                       totalExpenses={summary.totalExpenses}
                       totalIncome={summary.totalIncome}
-                      budget={BUDGET}
+                      budget={spendingBaseline.amount}
                       incomeSources={incomeSources}
                     />
                   </div>
@@ -691,7 +694,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
                 <CategoryDonutChart
                   categories={expenseCategories}
                   totalExpenses={summary.totalExpenses}
-                  budget={BUDGET}
+                  budget={spendingBaseline.amount}
                 />
               </div>
             </div>

@@ -633,6 +633,39 @@ export async function getRecurringMerchants(
   return out.sort((a, b) => b.typicalAmount - a.typicalAmount);
 }
 
+/**
+ * A spending baseline derived from the user's own trailing months, replacing a
+ * hardcoded ₹60,000 that was duplicated across two pages with no budget model
+ * behind it and a dead "Add budget" button beside it.
+ *
+ * Median rather than mean, so one heavy month (a festival, an annual premium)
+ * doesn't inflate the line the user is measured against. The current month is
+ * excluded because it is only partially elapsed.
+ */
+export async function getSpendingBaseline(months = 3): Promise<{
+  amount: number;
+  monthsUsed: number;
+}> {
+  const keys: string[] = [];
+  let m = prevMonth(currentMonth());
+  for (let i = 0; i < months; i++) {
+    keys.unshift(m);
+    m = prevMonth(m);
+  }
+
+  const summaries = await Promise.all(keys.map((k) => getTransactionSummary("", k)));
+  const totals = summaries
+    .map((s) => s.totalExpenses)
+    .filter((t) => t > 0)
+    .sort((a, b) => a - b);
+
+  if (totals.length === 0) return { amount: 0, monthsUsed: 0 };
+
+  const median = totals[Math.floor(totals.length / 2)];
+  // Round to the nearest ₹500 so the figure reads as a budget, not a datum.
+  return { amount: Math.round(median / 500) * 500, monthsUsed: totals.length };
+}
+
 export async function getSpendingCalendarData(month: string): Promise<Record<number, number>> {
   const rows = await monthRows(month);
   const map: Record<number, number> = {};
