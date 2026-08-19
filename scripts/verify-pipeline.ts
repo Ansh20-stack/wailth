@@ -20,6 +20,7 @@ import { buildViz, consolidateVizzes } from "../src/lib/ai/viz";
 import { lintAnswer } from "../src/lib/ai/lint";
 import { acquireTurn, __resetLimits } from "../src/lib/ai/request-limits";
 import { buildLockInFacts } from "../src/lib/ai/lockin";
+import { compareToIndex } from "../src/lib/benchmark";
 
 let passed = 0;
 function check(name: string, fn: () => void | Promise<void>) {
@@ -299,7 +300,7 @@ async function main() {
     const c = buildViz("compare_tax_regimes", { old: { totalTax: 1 }, new: { totalTax: 2 }, recommended: "old" })!;
     const a = buildViz("get_spending_by_category", {
       month: "m",
-      categories: [{ category: "Food", total: 100, percentage: 100 }],
+      categories: [{ category: "Groceries", total: 100, percentage: 100 }],
     })!;
     const out = consolidateVizzes([g1, t, g2, c, a]);
     assert.equal(out.length, 3); // capped
@@ -401,6 +402,75 @@ async function main() {
     assert.ok(!acquireTurn("u3").ok, "third still blocked");
     a.release();
     b.release();
+  });
+
+  console.log("Benchmark comparison:");
+  await check("replays contributions at each month's close, not a lump sum", () => {
+    // 12k at 100 buys 120 units; 12k at 120 buys 100. 220 units x 120 = 26,400.
+    // A naive lump-sum model would instead show 24,000 x (120/100) = 28,800.
+    const closes = new Map([
+      ["2026-01", 100],
+      ["2026-02", 120],
+    ]);
+    const got = compareToIndex(
+      [
+        { date: new Date("2026-01-10T00:00:00Z"), amount: 12_000 },
+        { date: new Date("2026-02-10T00:00:00Z"), amount: 12_000 },
+      ],
+      30_000,
+      closes,
+      { indexKey: "nifty", indexName: "Nifty 50" },
+    );
+    assert.ok(got, "comparison should be produced");
+    assert.strictEqual(got.invested, 24_000);
+    assert.strictEqual(Math.round(got.benchmarkValue), 26_400);
+    assert.strictEqual(Math.round(got.benchmarkPct), 10);
+    assert.strictEqual(Math.round(got.actualPct), 25);
+    assert.strictEqual(Math.round(got.spreadPct), 15);
+  });
+
+  await check("index line keeps moving through months with no contribution", () => {
+    const closes = new Map([
+      ["2026-01", 100],
+      ["2026-02", 150],
+      ["2026-03", 200],
+    ]);
+    const got = compareToIndex(
+      [{ date: new Date("2026-01-10T00:00:00Z"), amount: 10_000 }],
+      10_000,
+      closes,
+      { indexKey: "nifty", indexName: "Nifty 50" },
+    );
+    assert.ok(got, "comparison should be produced");
+    assert.strictEqual(got.series.length, 3, "one point per index month");
+    assert.strictEqual(got.series[2].benchmark, 20_000, "100 units x 200");
+    assert.strictEqual(got.series[2].invested, 10_000, "invested stays flat");
+  });
+
+  await check("bails out rather than skew when a contribution month has no close", () => {
+    const closes = new Map([["2026-01", 100]]);
+    const got = compareToIndex(
+      [
+        { date: new Date("2026-01-10T00:00:00Z"), amount: 10_000 },
+        { date: new Date("2026-05-10T00:00:00Z"), amount: 10_000 },
+      ],
+      25_000,
+      closes,
+      { indexKey: "nifty", indexName: "Nifty 50" },
+    );
+    assert.strictEqual(got, null, "partial coverage must not produce a figure");
+  });
+
+  await check("no index data -> null, never an invented level", () => {
+    assert.strictEqual(
+      compareToIndex(
+        [{ date: new Date("2026-01-10T00:00:00Z"), amount: 1_000 }],
+        1_100,
+        new Map(),
+        { indexKey: "nifty", indexName: "Nifty 50" },
+      ),
+      null,
+    );
   });
 
   console.log(`\n${passed} checks passed.`);

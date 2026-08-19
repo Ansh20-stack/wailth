@@ -4,10 +4,8 @@ import { auth } from "@/lib/auth";
 
 const protectedPrefixes = [
   "/dashboard",
-  "/accounts",
   "/transactions",
-  "/goals",
-  "/tax",
+  "/portfolio",
   "/advisor",
 ];
 

@@ -1,22 +1,33 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate } from "framer-motion";
+import { animate, useReducedMotion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const TABS = ["Overview", "Breakdown", "Recurring", "Transactions"] as const;
-export type SpendingsTab = (typeof TABS)[number];
+interface PillTabBarProps {
+  /** Tab labels, in order. The first is the default and carries no query param. */
+  tabs: readonly string[];
+  active: string;
+  /** Query param the tab writes to. */
+  param?: string;
+}
 
-export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
+/**
+ * Pill tab bar with a cursor-following spotlight and an underline that springs
+ * to the active tab. Tab state lives in the URL so server components can read
+ * it without a client round-trip.
+ */
+export function PillTabBar({ tabs, active, param = "tab" }: PillTabBarProps) {
   const router = useRouter();
   const params = useSearchParams();
 
+  const reduceMotion = useReducedMotion();
   const navRef = useRef<HTMLElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
   const spotlightX = useRef(0);
   const ambienceX = useRef(0);
-  const activeIndex = TABS.indexOf(active);
+  const activeIndex = Math.max(0, tabs.indexOf(active));
 
   // Spotlight follows mouse; on leave springs back to active item
   useEffect(() => {
@@ -38,6 +49,11 @@ export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
       const navRect = nav.getBoundingClientRect();
       const itemRect = activeItem.getBoundingClientRect();
       const targetX = itemRect.left - navRect.left + itemRect.width / 2;
+      if (reduceMotion) {
+        spotlightX.current = targetX;
+        nav.style.setProperty("--spotlight-x", `${targetX}px`);
+        return;
+      }
       animate(spotlightX.current, targetX, {
         type: "spring",
         stiffness: 200,
@@ -55,7 +71,7 @@ export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
       nav.removeEventListener("mousemove", handleMouseMove);
       nav.removeEventListener("mouseleave", handleMouseLeave);
     };
-  }, [activeIndex]);
+  }, [activeIndex, reduceMotion]);
 
   // Ambience line springs to active item whenever active changes
   useEffect(() => {
@@ -66,6 +82,11 @@ export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
     const navRect = nav.getBoundingClientRect();
     const itemRect = activeItem.getBoundingClientRect();
     const targetX = itemRect.left - navRect.left + itemRect.width / 2;
+    if (reduceMotion) {
+      ambienceX.current = targetX;
+      nav.style.setProperty("--ambience-x", `${targetX}px`);
+      return;
+    }
     animate(ambienceX.current, targetX, {
       type: "spring",
       stiffness: 200,
@@ -75,13 +96,14 @@ export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
         nav.style.setProperty("--ambience-x", `${v}px`);
       },
     });
-  }, [activeIndex]);
+  }, [activeIndex, reduceMotion]);
 
-  function go(tab: SpendingsTab) {
+  function go(tab: string, idx: number) {
     const p = new URLSearchParams(params.toString());
-    if (tab === "Overview") p.delete("tab");
-    else p.set("tab", tab.toLowerCase());
-    router.push(`?${p.toString()}`);
+    if (idx === 0) p.delete(param);
+    else p.set(param, tab.toLowerCase());
+    const qs = p.toString();
+    router.push(qs ? `?${qs}` : "?");
   }
 
   return (
@@ -91,13 +113,14 @@ export function SpendingsTabBar({ active }: { active: SpendingsTab }) {
     >
       {/* Tab labels */}
       <ul className="relative z-10 flex h-full items-center px-2">
-        {TABS.map((tab, idx) => (
+        {tabs.map((tab, idx) => (
           <li key={tab} className="flex h-full items-center">
             <button
               data-index={idx}
-              onClick={() => go(tab)}
+              onClick={() => go(tab, idx)}
+              aria-current={activeIndex === idx ? "page" : undefined}
               className={cn(
-                "rounded-full px-4 py-2 font-jakarta text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none",
+                "rounded-full px-4 py-2 font-jakarta text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                 activeIndex === idx
                   ? "text-foreground"
                   : "text-muted-foreground hover:text-foreground"

@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import { WailthWordmark } from "@/components/auth/wailth-wordmark";
 import {
   LayoutDashboard,
-  Wallet,
   Receipt,
-  Target,
-  Calculator,
+  PieChart,
   Sparkles,
   LogOut,
 } from "lucide-react";
@@ -30,10 +28,8 @@ import { signOutAction } from "@/lib/actions/auth";
 
 const navItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Accounts", url: "/accounts", icon: Wallet },
   { title: "Spendings", url: "/transactions", icon: Receipt },
-  { title: "Goals", url: "/goals", icon: Target },
-  { title: "Tax", url: "/tax", icon: Calculator },
+  { title: "Portfolio", url: "/portfolio", icon: PieChart },
   { title: "Advisor", url: "/advisor", icon: Sparkles },
 ];
 

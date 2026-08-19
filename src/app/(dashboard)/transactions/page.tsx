@@ -1,8 +1,10 @@
 import { Sparkles } from "lucide-react";
 import { Suspense } from "react";
 import { MonthSelect } from "@/components/dashboard/month-select";
-import { SpendingsTabBar } from "@/components/dashboard/spendings-tab-bar";
-import type { SpendingsTab } from "@/components/dashboard/spendings-tab-bar";
+import { PillTabBar } from "@/components/ui/pill-tab-bar";
+
+const SPENDINGS_TABS = ["Overview", "Breakdown", "Recurring", "Transactions"] as const;
+type SpendingsTab = (typeof SPENDINGS_TABS)[number];
 import { auth } from "@/lib/auth";
 import {
   getTransactions,
@@ -10,6 +12,7 @@ import {
   getSpendingByDay,
   getSpendingByCategory,
   getMonthlyHistory,
+  getMerchantHistory,
   currentMonth,
   prevMonth,
 } from "@/lib/financial-data";
@@ -18,26 +21,17 @@ import { CategoryDonutChart, DONUT_COLORS } from "@/components/dashboard/categor
 import { CategoryBreakdownSection } from "@/components/dashboard/category-breakdown-section";
 import { BreakdownTimePeriod } from "@/components/dashboard/breakdown-time-period";
 import { CashFlowCard } from "@/components/dashboard/cash-flow-card";
+import { TransactionItem } from "@/components/dashboard/transaction-item";
+import { MerchantDetailItem } from "@/components/dashboard/merchant-detail-item";
+import { CATEGORY_ICONS } from "@/lib/transaction-categories";
+import { ForYouStrip } from "@/components/dashboard/for-you-strip";
 
 export const metadata = { title: "Spendings | WAILTH" };
 
 const BUDGET = 60000;
-const RECURRING_CATEGORIES = new Set(["Subscriptions", "Housing", "Utilities", "Health"]);
-const EXPANDED_RECURRING = new Set(["Subscriptions", "Housing", "Utilities", "Health", "EMI", "Insurance"]);
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Food: "🍔", Groceries: "🛒", Transport: "🚗", Housing: "🏠",
-  Subscriptions: "📱", Utilities: "💡", Health: "💊", Shopping: "🛍️",
-  Entertainment: "🎬", Investments: "📈", Insurance: "🛡️", EMI: "🏦",
-  Cash: "💵", Income: "💰", Other: "📦",
-};
-
-const FOR_YOU_BADGE: Record<string, { bg: string; color: string }> = {
-  Spending: { bg: "#fce7f3", color: "#be185d" },
-  Budget:   { bg: "#dcfce7", color: "#15803d" },
-  Income:   { bg: "#ede9fe", color: "#7c3aed" },
-  Insight:  { bg: "#fef3c7", color: "#b45309" },
-};
+const RECURRING_CATEGORIES = new Set(["Household", "Financial", "Entertainment"]);
+const EXPANDED_RECURRING = new Set(["Household", "Financial", "Entertainment", "Taxes"]);
+const SUBSCRIPTION_CATEGORIES = new Set(["Entertainment"]);
 
 function fmt(n: number) {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
@@ -50,6 +44,23 @@ function fmtDate(d: Date) {
 function shortMonth(month: string) {
   const [y, m] = month.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long" });
+}
+
+// Days until this bill's next monthly occurrence (based on its day-of-month).
+function nextMonthlyDue(date: Date): number {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dom = new Date(date).getDate();
+  let next = new Date(today.getFullYear(), today.getMonth(), dom);
+  if (next.getTime() < today.getTime()) {
+    next = new Date(today.getFullYear(), today.getMonth() + 1, dom);
+  }
+  return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+}
+
+function dueLabel(daysUntil: number): string {
+  if (daysUntil <= 0) return "Monthly · due today";
+  return `Monthly · in ${daysUntil} day${daysUntil === 1 ? "" : "s"}`;
 }
 
 function CardLabel({
@@ -135,6 +146,28 @@ export default async function SpendingsPage({ searchParams }: Props) {
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 5);
 
+  // Upcoming recurring bills + income (payroll) — one per merchant, soonest first.
+  const seenRecurring = new Set<string>();
+  const upcomingRecurring = transactions
+    .filter(
+      (tx) =>
+        tx.type === "income" ||
+        (tx.type === "expense" && RECURRING_CATEGORIES.has(tx.category)),
+    )
+    .filter((tx) => !seenRecurring.has(tx.merchant) && seenRecurring.add(tx.merchant) !== null)
+    .map((tx) => ({ tx, daysUntil: nextMonthlyDue(tx.date) }))
+    .sort((a, b) => a.daysUntil - b.daysUntil)
+    .slice(0, 5);
+
+  // Per-merchant spend history for the recurring detail sheet.
+  const recurringWithHistory = await Promise.all(
+    upcomingRecurring.map(async ({ tx, daysUntil }) => ({
+      tx,
+      daysUntil,
+      history: await getMerchantHistory(userId, tx.merchant),
+    })),
+  );
+
   const allRecurringTxs = transactions
     .filter((tx) => EXPANDED_RECURRING.has(tx.category) && tx.type === "expense")
     .sort((a, b) => b.amount - a.amount);
@@ -168,7 +201,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
       })()
     : null;
 
-  const subTxs = recurringTxs.filter((t) => t.category === "Subscriptions");
+  const subTxs = recurringTxs.filter((t) => SUBSCRIPTION_CATEGORIES.has(t.category));
   const subTotal = subTxs.reduce((s, t) => s + Math.abs(t.amount), 0);
   const incomePmts = transactions.filter((t) => t.type === "income").length;
 
@@ -264,7 +297,7 @@ export default async function SpendingsPage({ searchParams }: Props) {
           <div className="space-y-6 px-8 pb-7">
 
             <Suspense fallback={<div className="h-8" />}>
-              <SpendingsTabBar active={activeTab} />
+              <PillTabBar tabs={SPENDINGS_TABS} active={activeTab} />
             </Suspense>
 
             {/* ── OVERVIEW ── */}
@@ -343,21 +376,12 @@ export default async function SpendingsPage({ searchParams }: Props) {
                       </div>
                     ) : (
                       recentExpenses.map((tx) => (
-                        <div
+                        <TransactionItem
                           key={tx.id}
-                          className="flex items-center justify-between border-t border-border/50 px-4 py-2.5 transition-colors hover:bg-muted/30"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <MerchantIcon icon={tx.icon} category={tx.category} />
-                            <div className="min-w-0">
-                              <p className="truncate text-[12px] font-medium text-foreground">{tx.merchant}</p>
-                              <p className="text-[11px] text-muted-foreground">{fmtDate(tx.date)}</p>
-                            </div>
-                          </div>
-                          <span className={`ml-2 shrink-0 tabular-nums text-[12px] font-medium ${tx.type === "income" ? "text-emerald-600" : "text-muted-foreground"}`}>
-                            {tx.type === "income" ? "+" : "−"}₹{fmt(Math.abs(tx.amount))}
-                          </span>
-                        </div>
+                          tx={tx}
+                          subtitle={fmtDate(tx.date)}
+                          recurring={RECURRING_CATEGORIES.has(tx.category)}
+                        />
                       ))
                     )}
                   </div>
@@ -366,66 +390,30 @@ export default async function SpendingsPage({ searchParams }: Props) {
                     <div className="px-4 pt-4 pb-3">
                       <CardLabel variant="card">Recurring Transactions</CardLabel>
                     </div>
-                    {recurringTxs.length === 0 ? (
+                    {recurringWithHistory.length === 0 ? (
                       <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-8 text-center">
                         <p className="text-[22px]">🔁</p>
                         <p className="text-[12px] font-medium text-foreground">No recurring bills</p>
                         <p className="text-[11px] text-muted-foreground">Subscriptions and fixed bills will show here.</p>
                       </div>
                     ) : (
-                      recurringTxs.map((tx) => (
-                        <div
+                      recurringWithHistory.map(({ tx, daysUntil, history }) => (
+                        <MerchantDetailItem
                           key={tx.id}
-                          className="flex items-center justify-between border-t border-border/50 px-4 py-2.5 transition-colors hover:bg-muted/30"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <MerchantIcon icon={tx.icon} category={tx.category} />
-                            <div className="min-w-0">
-                              <p className="truncate text-[12px] font-medium text-foreground">{tx.merchant}</p>
-                              <p className="text-[11px] text-muted-foreground">Monthly · {tx.category}</p>
-                            </div>
-                          </div>
-                          <span className={`ml-2 shrink-0 tabular-nums text-[12px] font-medium ${tx.type === "income" ? "text-emerald-600" : "text-muted-foreground"}`}>
-                            {tx.type === "income" ? "+" : "−"}₹{fmt(Math.abs(tx.amount))}
-                          </span>
-                        </div>
+                          tx={tx}
+                          subtitle={dueLabel(daysUntil)}
+                          history={history}
+                        />
                       ))
                     )}
                   </div>
                 </div>
 
                 {/* For You strip */}
-                <div>
-                  <div className="mb-3">
-                    <CardLabel variant="section">For You</CardLabel>
-                  </div>
-                  <div className="overflow-x-hidden">
-                    <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {forYouCards.map((card) => {
-                        const style = FOR_YOU_BADGE[card.badge] ?? FOR_YOU_BADGE.Insight;
-                        return (
-                          <div
-                            key={card.badge}
-                            className="min-w-[190px] shrink-0 rounded-2xl border border-border bg-card shadow-sm p-4"
-                          >
-                            <span
-                              className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                              style={{ background: style.bg, color: style.color }}
-                            >
-                              {card.badge}
-                            </span>
-                            <p className="mt-3 font-jakarta text-[20px] font-bold leading-none tracking-tight">
-                              {card.metric}
-                            </p>
-                            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                              {card.description}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+                <ForYouStrip
+                  cards={forYouCards}
+                  trend={monthlyHistory.slice(-12).map((p) => ({ label: p.label, value: p.expenses }))}
+                />
               </>
             )}
 

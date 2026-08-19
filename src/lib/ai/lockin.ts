@@ -24,6 +24,39 @@ const RULES: LockInRule[] = [
   // those instruments appear in the transaction feed.
 ];
 
+export interface LockInStatus {
+  label: string;
+  section: string;
+  lockInMonths: number;
+  heldMonths: number;
+  unlockDate: Date;
+  locked: boolean;
+}
+
+/**
+ * Lock-in status of a single purchase, or null when no rule matches.
+ * Shared by the context-pack facts below and the portfolio UI, so the
+ * lock-in periods live in exactly one place.
+ */
+export function lockInFor(
+  narration: string,
+  purchaseDate: Date,
+  now: Date = new Date(),
+): LockInStatus | null {
+  const rule = RULES.find((r) => r.test.test(narration));
+  if (!rule) return null;
+
+  const heldMonths = monthsBetween(purchaseDate, now);
+  return {
+    label: rule.label,
+    section: rule.section,
+    lockInMonths: rule.lockInMonths,
+    heldMonths,
+    unlockDate: addMonths(purchaseDate, rule.lockInMonths),
+    locked: heldMonths < rule.lockInMonths,
+  };
+}
+
 function monthsBetween(from: Date, to: Date): number {
   return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
 }
@@ -65,9 +98,9 @@ export async function buildLockInFacts(message: string): Promise<string | null> 
       if (tx.type !== "DEBIT") continue;
       if (!rule.test.test(tx.narration)) continue;
 
-      const held = monthsBetween(tx.date, now);
-      const unlockDate = addMonths(tx.date, rule.lockInMonths);
-      const locked = held < rule.lockInMonths;
+      const status = lockInFor(tx.narration, tx.date, now);
+      if (!status) continue;
+      const { heldMonths: held, unlockDate, locked } = status;
       const dateStr = tx.date.toISOString().slice(0, 10);
       const unlockStr = unlockDate.toISOString().slice(0, 10);
 
