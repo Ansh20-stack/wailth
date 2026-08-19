@@ -501,6 +501,7 @@ function buildAxisCC(): AccountData {
     maskedAccountNumber: "XXXX XXXX XXXX 7714",
     bankName: "Axis Bank",
     balance: -23_450,
+    creditLimit: 1_50_000,
     currency: "INR",
     transactions: txs.sort((a, b) => b.date.localeCompare(a.date)),
   };

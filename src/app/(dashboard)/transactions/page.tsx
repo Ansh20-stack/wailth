@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { Suspense } from "react";
 import { MonthSelect } from "@/components/dashboard/month-select";
@@ -447,9 +448,6 @@ export default async function SpendingsPage({ searchParams }: Props) {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                         Category Breakdown
                       </p>
-                      <button className="rounded-full border border-border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground hover:bg-muted transition-colors">
-                        Manage Categories
-                      </button>
                     </div>
                     <CategoryBreakdownSection
                       categories={expenseCategories}
@@ -679,10 +677,13 @@ export default async function SpendingsPage({ searchParams }: Props) {
                 <p className="mt-2.5 text-[13px] font-semibold leading-snug text-foreground">
                   {questionOfDay}
                 </p>
-                <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted">
+                <Link
+                  href={`/advisor?q=${encodeURIComponent(questionOfDay)}`}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
                   <Sparkles className="size-3.5 text-[#FE4800]" />
                   Ask WAILTH AI
-                </button>
+                </Link>
               </div>
             </div>
 

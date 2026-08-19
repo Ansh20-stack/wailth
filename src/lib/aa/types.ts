@@ -55,6 +55,8 @@ export interface AccountSummary {
   ifscCode?: string;
   bankName?: string;
   balance?: number;
+  /** Sanctioned limit — real AA CREDIT_CARD responses carry this. */
+  creditLimit?: number;
   currency: string;
 }
 

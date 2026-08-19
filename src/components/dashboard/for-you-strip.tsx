@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Lightbulb } from "lucide-react";
 import {
@@ -282,9 +284,12 @@ function InsightDialog({
             </div>
 
             <div className="p-6">
-              <button className="w-full rounded-full bg-foreground py-3 text-[12px] font-semibold tracking-wider text-background uppercase transition-opacity hover:opacity-90">
+              <Link
+                href="/transactions?tab=breakdown"
+                className="flex w-full items-center justify-center rounded-full bg-foreground py-3 text-[12px] font-semibold uppercase tracking-wider text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
                 Review spending breakdown
-              </button>
+              </Link>
             </div>
           </>
         )}

@@ -666,6 +666,39 @@ export async function getSpendingBaseline(months = 3): Promise<{
   return { amount: Math.round(median / 500) * 500, monthsUsed: totals.length };
 }
 
+export interface CreditUtilisation {
+  used: number;
+  limit: number;
+  /** 0-100. Under 30% is the conventional healthy threshold. */
+  pct: number;
+  cardName: string;
+  maskedNumber: string;
+}
+
+/**
+ * Credit-card utilisation, from the reported balance and sanctioned limit.
+ *
+ * This replaces a fabricated bureau score (a fixed 765, "+12 this month") that
+ * no integration produced. Bureau access in India needs a commercial agreement,
+ * so a real score is not available — utilisation is the strongest signal the
+ * account feed can actually support, and it is the largest single input to a
+ * score anyway.
+ */
+export async function getCreditUtilisation(): Promise<CreditUtilisation | null> {
+  const accounts = await loadAccounts();
+  const card = accounts.find((a) => a.fiType === "CREDIT_CARD" && a.creditLimit);
+  if (!card?.creditLimit) return null;
+
+  const used = Math.abs(card.balance ?? 0);
+  return {
+    used,
+    limit: card.creditLimit,
+    pct: Math.min(100, (used / card.creditLimit) * 100),
+    cardName: card.bankName ?? "Credit card",
+    maskedNumber: card.maskedAccountNumber,
+  };
+}
+
 export async function getSpendingCalendarData(month: string): Promise<Record<number, number>> {
   const rows = await monthRows(month);
   const map: Record<number, number> = {};

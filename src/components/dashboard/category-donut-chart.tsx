@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
@@ -136,9 +138,12 @@ export function CategoryDonutChart({ categories, totalExpenses, budget }: Props)
         ))}
       </div>
 
-      <button className="mt-4 w-full rounded-lg border border-border py-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      <Link
+        href="/transactions?tab=breakdown"
+        className="mt-4 flex w-full items-center justify-center rounded-lg border border-border py-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
         See all categories
-      </button>
+      </Link>
     </div>
   );
 }

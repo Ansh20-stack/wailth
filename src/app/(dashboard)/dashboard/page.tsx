@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ArrowDownRight, Plus, MoreHorizontal, X, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { auth } from "@/lib/auth";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
@@ -13,6 +13,7 @@ import {
   getNetWorthHistory,
   getSpendingCalendarData,
   getSpendingBaseline,
+  getCreditUtilisation,
   currentMonth,
 } from "@/lib/financial-data";
 
@@ -39,7 +40,7 @@ export default async function DashboardPage() {
   const month = currentMonth();
   const now = new Date();
 
-  const [market, summary, recentRows, calendarData, netWorth, netWorthHistory, baseline] =
+  const [market, summary, recentRows, calendarData, netWorth, netWorthHistory, baseline, credit] =
     await Promise.all([
       getMarketBrief(),
       getTransactionSummary(userId, month),
@@ -48,6 +49,7 @@ export default async function DashboardPage() {
       getNetWorth(),
       getNetWorthHistory(),
       getSpendingBaseline(),
+      getCreditUtilisation(),
     ]);
 
   const hour = now.getHours();
@@ -116,12 +118,6 @@ export default async function DashboardPage() {
                 <div className="flex items-center justify-between px-5 pt-5">
                   <SectionLink label="Net Worth" />
                   <div className="flex items-center gap-0.5">
-                    <button aria-label="Net worth options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                      <MoreHorizontal className="size-4" />
-                    </button>
-                    <button aria-label="Add account" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                      <Plus className="size-4" />
-                    </button>
                   </div>
                 </div>
 
@@ -140,12 +136,6 @@ export default async function DashboardPage() {
 
                 <NetWorthChart data={netWorthHistory} />
 
-                <div className="border-t border-white/25">
-                  <button className="flex w-full items-center justify-center gap-1.5 py-3 text-[12px] font-medium text-muted-foreground hover:text-foreground transition-colors">
-                    <Plus className="size-3.5" />
-                    Add account
-                  </button>
-                </div>
               </div>
             </div>
 
@@ -153,9 +143,6 @@ export default async function DashboardPage() {
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               <div className="flex items-center justify-between px-5 pt-5">
                 <SectionLink href="/transactions" label={`Spent in ${monthLabel}`} />
-                <button aria-label="Spending options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                  <MoreHorizontal className="size-4" />
-                </button>
               </div>
 
               <div className="px-5 mt-2 mb-4">
@@ -225,9 +212,6 @@ export default async function DashboardPage() {
               <span className="text-[10px] font-medium tracking-widest text-muted-foreground uppercase">
                 Personal Recap
               </span>
-              <button aria-label="Close" className="rounded p-0.5 text-muted-foreground/60 hover:text-foreground transition-colors">
-                <X className="size-3.5" />
-              </button>
             </div>
 
             <div className="mx-4 mt-3 flex gap-2">
@@ -264,9 +248,6 @@ export default async function DashboardPage() {
           <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-4 pt-4">
               <SectionLink href="/transactions" label={`Budget in ${monthLabel}`} />
-              <button aria-label="Add budget" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                <Plus className="size-4" />
-              </button>
             </div>
             <div className="px-4 pt-2 pb-4">
               <div className="flex items-baseline gap-1.5">
@@ -287,47 +268,56 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          {/* Credit Score */}
-          <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-4 pt-4">
-              <SectionLink href="/credit" label="Credit Score" />
-              <button aria-label="Credit score options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                <Plus className="size-4" />
-              </button>
-            </div>
-            <div className="px-4 pt-2 pb-4">
-              <div className="flex items-baseline justify-between">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-jakarta text-[32px] font-bold leading-none tracking-tight">765</span>
-                  <span className="text-[12px] text-emerald-600 font-medium">+12 this month</span>
+          {/* Credit utilisation — real balance against the reported limit.
+              A bureau score would need a CIBIL/Experian agreement we don't have,
+              so this shows what the account feed can actually support. */}
+          {credit && (
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="px-4 pt-4">
+                <SectionLink label="Credit utilisation" />
+              </div>
+              <div className="px-4 pt-2 pb-4">
+                <div className="flex items-baseline justify-between">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-jakarta text-[32px] font-bold leading-none tracking-tight">
+                      {credit.pct.toFixed(0)}%
+                    </span>
+                    <span className="text-[12px] text-muted-foreground">
+                      of <span className="font-sans">₹</span>{fmt(credit.limit)}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[12px] font-semibold ${
+                      credit.pct < 30
+                        ? "text-emerald-700"
+                        : credit.pct < 50
+                          ? "text-amber-600"
+                          : "text-rose-600"
+                    }`}
+                  >
+                    {credit.pct < 30 ? "Healthy" : credit.pct < 50 ? "Watch" : "High"}
+                  </span>
                 </div>
-                <span className="text-[12px] font-semibold text-emerald-600">Very Good</span>
-              </div>
-              <div className="mt-3 relative h-2">
-                <div
-                  className="absolute inset-0 rounded-full"
-                  style={{ background: "linear-gradient(to right, #ef4444 0%, #f97316 20%, #eab308 45%, #84cc16 68%, #22c55e 100%)" }}
-                />
-                <div
-                  className="absolute top-1/2 w-3 h-3 rounded-full bg-white border-[1.5px] border-emerald-500 shadow-sm"
-                  style={{ left: "77.5%", transform: "translate(-50%, -50%)" }}
-                />
-              </div>
-              <div className="relative mt-1 h-4">
-                <span className="absolute text-[10px] text-muted-foreground" style={{ left: "77.5%", transform: "translateX(-50%)" }}>
-                  You
-                </span>
+
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-foreground/70"
+                    style={{ width: `${Math.max(credit.pct, 1.5)}%` }}
+                  />
+                </div>
+
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  <span className="font-sans">₹</span>{fmt(credit.used)} drawn on{" "}
+                  {credit.cardName} · under 30% is considered healthy
+                </p>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Market Watch */}
           <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-4 pt-4">
               <SectionLink label="Market Watch" />
-              <button aria-label="Market watch options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
-                <Plus className="size-4" />
-              </button>
             </div>
             <p className="px-4 pt-1 text-[11px] text-muted-foreground">
               {market.indices[0]?.name ?? "Nifty 50"} · last 30 sessions

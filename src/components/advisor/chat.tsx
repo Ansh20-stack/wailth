@@ -86,16 +86,19 @@ export function AdvisorChat({
   initialConversationId,
   initialMessages,
   firstName,
+  initialInput,
 }: {
   conversations: ConversationSummary[];
   initialConversationId: string | null;
   initialMessages: UiMessage[];
   firstName: string;
+  /** Question seeded from ?q= — lets other pages hand a question over. */
+  initialInput?: string;
 }) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialInput ?? "");
   const [busy, setBusy] = useState(false);
   const [agent, setAgent] = useState<string | null>(null);
   const [steps, setSteps] = useState<ProgressStep[]>([]);

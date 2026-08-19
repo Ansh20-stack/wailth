@@ -40,13 +40,13 @@ function AdvisorUnavailable() {
 export default async function AdvisorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string }>;
+  searchParams: Promise<{ c?: string; q?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
 
-  const { c } = await searchParams;
+  const { c, q } = await searchParams;
 
   // The advisor cannot run without the database: POST /api/chat persists a
   // Conversation before it streams a single token. So a failed read here is not
@@ -104,6 +104,8 @@ export default async function AdvisorPage({
             : undefined,
         }))}
         firstName={session.user.name?.split(" ")[0] ?? "there"}
+        // Seeded from ?q= so a suggested question elsewhere lands in the composer
+        initialInput={q}
       />
     </div>
   );
