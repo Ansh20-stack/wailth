@@ -59,7 +59,8 @@ const MONTHS: { year: number; month: number }[] = [
   { year: 2026, month: 4 },
   { year: 2026, month: 5 },
   { year: 2026, month: 6 },
-  { year: 2026, month: 7 }, // partial — only day 1–2
+  { year: 2026, month: 7 },
+  { year: 2026, month: 8 }, // current month — trimmed to month-to-date on fetch
 ];
 
 /** Index into MONTHS where the month equals the given year/month. */
@@ -539,6 +540,14 @@ export class MockBankProvider implements BankProvider {
   async fetchAccountData(_consentId: string): Promise<AccountData[]> {
     // Reset ID counter so each call produces identical IDs (deterministic)
     _id = 0;
-    return [buildHDFC(), buildAxisCC(), buildICICIFD(), buildZerodha(), buildEPF()];
+    const accounts = [buildHDFC(), buildAxisCC(), buildICICIFD(), buildZerodha(), buildEPF()];
+
+    // A real AA never returns future-dated transactions, so the newest month is
+    // always month-to-date. Generators emit whole months; this trims the tail.
+    const now = new Date().toISOString();
+    return accounts.map((a) => ({
+      ...a,
+      transactions: a.transactions.filter((t) => t.date <= now),
+    }));
   }
 }

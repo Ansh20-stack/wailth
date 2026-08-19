@@ -19,12 +19,14 @@ export const metadata = { title: "Dashboard | WAILTH" };
 
 const BUDGET = 60_000;
 
-function SectionLink({ href, label, className }: { href: string; label: string; className?: string }) {
+function SectionLink({ href, label, className }: { href?: string; label: string; className?: string }) {
+  const cls = `text-[11px] font-medium tracking-widest uppercase transition-colors inline-flex items-center gap-0.5 ${className ?? "text-muted-foreground hover:text-foreground"}`;
+
+  // No href — a plain heading (the section has no page of its own).
+  if (!href) return <span className={cls}>{label}</span>;
+
   return (
-    <Link
-      href={href}
-      className={`text-[11px] font-medium tracking-widest uppercase transition-colors inline-flex items-center gap-0.5 ${className ?? "text-muted-foreground hover:text-foreground"}`}
-    >
+    <Link href={href} className={cls}>
       {label} <span className="text-[13px] leading-none">›</span>
     </Link>
   );
@@ -110,7 +112,7 @@ export default async function DashboardPage() {
             }}>
               <div className="relative z-10">
                 <div className="flex items-center justify-between px-5 pt-5">
-                  <SectionLink href="/accounts" label="Net Worth" />
+                  <SectionLink label="Net Worth" />
                   <div className="flex items-center gap-0.5">
                     <button aria-label="Net worth options" className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors">
                       <MoreHorizontal className="size-4" />
