@@ -99,6 +99,17 @@ export function ProgressCard({
 }) {
   const [open, setOpen] = useState(true);
   const [userToggled, setUserToggled] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+
+  // Turns run 60-180s on the free tier. Without a visible clock a long one is
+  // indistinguishable from a hang, which matters most when nobody is there to
+  // explain it.
+  useEffect(() => {
+    if (finished) return;
+    const started = Date.now();
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [finished]);
 
   // Auto-collapse when the answer starts, unless the user pinned it open.
   useEffect(() => {
@@ -129,6 +140,11 @@ export function ProgressCard({
             ? `Analysis complete — ${doneCount} step${doneCount === 1 ? "" : "s"}`
             : (active?.title ?? "Working…")}
         </span>
+        {!finished && elapsed > 2 && (
+          <span className="shrink-0 tabular-nums text-[12px] text-muted-foreground">
+            {elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${elapsed % 60}s`}
+          </span>
+        )}
         <ChevronDown
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
         />

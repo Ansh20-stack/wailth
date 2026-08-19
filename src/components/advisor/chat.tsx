@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUp, ChevronRight, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, Pin, PinOff, Sparkles, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowUp, ChevronRight, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, Pin, PinOff, RotateCw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,6 +41,12 @@ interface UiMessage {
   content: string;
   viz?: VizPayload[];
   toolNames?: string[];
+  /**
+   * A turn that failed. Roughly one in eight fails on the free NIM tier, and a
+   * toast disappears — leaving an unattended reader with a dead chat and no
+   * explanation. The question is kept so it can be retried in place.
+   */
+  error?: { detail: string; question: string };
 }
 
 interface ConversationSummary {
@@ -257,13 +263,28 @@ export function AdvisorChat({
         }
       } catch (err) {
         if (!(err instanceof DOMException && err.name === "AbortError")) {
-          toast.error(err instanceof Error ? err.message : "Something went wrong.");
-          if (acc) {
-            setMessages((prev) => [
-              ...prev,
-              { id: `a-${Date.now()}`, role: "assistant", content: acc, viz: vizAcc.slice(0, 3) },
-            ]);
-          }
+          const detail = err instanceof Error ? err.message : "Something went wrong.";
+          setMessages((prev) => [
+            ...prev,
+            // Keep whatever streamed before the failure — a partial answer is
+            // still worth reading.
+            ...(acc
+              ? [
+                  {
+                    id: `a-${Date.now()}`,
+                    role: "assistant" as const,
+                    content: acc,
+                    viz: vizAcc.slice(0, 3),
+                  },
+                ]
+              : []),
+            {
+              id: `e-${Date.now()}`,
+              role: "assistant" as const,
+              content: "",
+              error: { detail, question: message },
+            },
+          ]);
         }
       } finally {
         setBusy(false);
@@ -499,6 +520,28 @@ export function AdvisorChat({
             {messages.map((m) =>
               m.role === "user" ? (
                 <ChatMessage key={m.id} role="user" content={m.content} />
+              ) : m.error ? (
+                <div
+                  key={m.id}
+                  role="alert"
+                  className="rounded-2xl border border-border bg-muted/60 px-4 py-3.5"
+                >
+                  <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                    <AlertCircle className="size-3.5" aria-hidden />
+                    That answer didn&apos;t finish
+                  </p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                    {m.error.detail}
+                  </p>
+                  <button
+                    onClick={() => send(m.error!.question)}
+                    disabled={busy}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <RotateCw className="size-3.5" aria-hidden />
+                    Ask again
+                  </button>
+                </div>
               ) : (
                 <div key={m.id} className="space-y-3">
                   {m.toolNames && m.toolNames.length > 0 && (
@@ -546,7 +589,10 @@ export function AdvisorChat({
             </Button>
           </form>
           <p className="mx-auto mt-2 max-w-2xl text-center text-[11px] text-muted-foreground">
-            Educational guidance, not SEBI-registered investment advice.
+            {/* Set the expectation before the first wait, not during it. */}
+            Answers take a minute or two — every figure is computed from your
+            accounts before the model writes. Educational guidance, not
+            SEBI-registered investment advice.
           </p>
         </div>
       </div>
